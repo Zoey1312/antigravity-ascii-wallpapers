@@ -1,6 +1,7 @@
 /* Usage: node manage-wallpapers.cjs install|verify|status|restore|uninstall [app-or-asar-path] */
 'use strict';
 const fs=require('fs'), path=require('path'), crypto=require('crypto'), vm=require('vm'), os=require('os');
+const {execFileSync}=require('child_process');
 const isFile=p=>{try{return fs.existsSync(p)&&fs.statSync(p).isFile();}catch{return false;}};
 function resolveArchive(customArg){
  const custom=customArg||process.argv[3]||process.env.ANTIGRAVITY_ASAR||process.env.ANTIGRAVITY_APP_PATH;
@@ -218,15 +219,77 @@ function writeAtomic(target,data){
   throw e;
  }
 }
+function signedMacBundle(archive){
+ if(process.platform!=='darwin')return null;
+ const resources=path.dirname(archive),contents=path.dirname(resources),bundle=path.dirname(contents);
+ if(path.basename(archive)!=='app.asar'||path.basename(resources)!=='Resources'||
+    path.basename(contents)!=='Contents'||!bundle.endsWith('.app'))return null;
+ // The signature seal also exists on bundles already broken by an older installer.
+ return isFile(path.join(contents,'_CodeSignature','CodeResources'))?bundle:null;
+}
+function restoreMacBundle(bundle,archive,current,original){
+ const resources=path.dirname(archive);
+ const artifacts=fs.readdirSync(resources).filter(name=>
+  /^app\.asar\.ascii-wallpapers\.(?:json|backup(?:\.[\w.+-]+-\d+)?)$/.test(name));
+ const staging=fs.mkdtempSync(path.join(os.tmpdir(),'antigravity-wallpaper-restore-'));
+ const removed=[];
+ try{
+  for(const name of artifacts){
+   fs.copyFileSync(path.join(resources,name),path.join(staging,name));
+  }
+  for(const name of artifacts){
+   fs.unlinkSync(path.join(resources,name));
+   removed.push(name);
+  }
+  if(original!==current)replace(original,archive);
+  execFileSync('/usr/bin/codesign',['--verify','--deep','--strict',bundle],{stdio:'pipe'});
+ }catch(error){
+  try{
+   for(const name of removed)fs.copyFileSync(path.join(staging,name),path.join(resources,name));
+   if(original!==current&&!fs.readFileSync(archive).equals(current))replace(current,archive);
+  }catch(rollbackError){
+   throw Error('Could not roll back the repair. Wallpaper backup files are at '+staging+': '+rollbackError.message);
+  }
+  fs.rmSync(staging,{recursive:true,force:true});
+  if(['EACCES','EPERM'].includes(error.code))throw permissionError(resources);
+  if(error.status)throw Error('macOS could not validate the restored signature. Reinstall Antigravity from https://antigravity.google/download.\n'+String(error.stderr).trim());
+  throw error;
+ }
+ fs.rmSync(staging,{recursive:true,force:true});
+}
 function main(){
  let action=process.argv[2];
  if(action==='uninstall')action='restore';
  if(!['install','restore','verify','status'].includes(action))throw Error('Use install, verify, status, restore, or uninstall');
- const archive=resolveArchive(),appDir=appDirOf(archive),backup=archive+'.ascii-wallpapers.backup',receipt=archive+'.ascii-wallpapers.json';
- if(!archive||!isFile(archive))throw Error('Antigravity was not found at '+archive);
+ const resolved=resolveArchive();
+ if(!resolved||!isFile(resolved))throw Error('Antigravity was not found at '+resolved);
+ const realPath=process.platform==='darwin'?fs.realpathSync(resolved):resolved;
+ const macBundle=signedMacBundle(realPath)||signedMacBundle(resolved);
+ const archive=macBundle?path.join(macBundle,'Contents','Resources','app.asar'):resolved;
+ const appDir=appDirOf(archive),backup=archive+'.ascii-wallpapers.backup',receipt=archive+'.ascii-wallpapers.json';
+ const macInstallError='Wallpaper installation is unavailable for signed macOS builds of Antigravity. Changing the app archive breaks its code signature. If an older installer already patched the app, run uninstall to repair it.';
+ if(action==='install'&&macBundle)throw Error(macInstallError);
  const current=fs.readFileSync(archive),digest=sha(current);
  const r=readReceipt(receipt,backup);
  if(action==='restore'){
+  if(macBundle){
+   if(!r) {
+    try{
+     execFileSync('/usr/bin/codesign',['--verify','--deep','--strict',macBundle],{stdio:'pipe'});
+    }catch{
+     throw Error('No wallpaper receipt found and macOS could not verify the app signature. Reinstall Antigravity from https://antigravity.google/download.');
+    }
+    console.log('Antigravity already has a valid macOS signature.');
+    return;
+   }
+   if(digest!==r.original&&digest!==r.patched)throw Error('The app has changed since installation. Reinstall Antigravity from https://antigravity.google/download if macOS still blocks it.');
+   if(digest!==r.original&&!isFile(backup))throw Error('No wallpaper backup found. Reinstall Antigravity from https://antigravity.google/download.');
+   const original=digest===r.original?current:fs.readFileSync(backup);
+   if(sha(original)!==r.original)throw Error('Backup checksum does not match');
+   restoreMacBundle(macBundle,archive,current,original);
+   console.log('Original Antigravity restored and its macOS signature verified.');
+   return;
+  }
   if(!r||!fs.existsSync(backup))throw Error('No wallpaper backup found');
   if(digest===r.original){console.log('Original app is already restored.');return;}
   if(digest!==r.patched)throw Error('The app has changed since installation (probably an update, which already removed the wallpapers). Nothing to restore.');
@@ -248,7 +311,7 @@ function main(){
  for(const w of report.warnings)console.warn('Note: '+w+'.');
  if(action==='status'){
   console.log(label+': wallpapers '+state+(r?' (last installed for '+r.version+' at '+r.installedAt+')':'')+'.');
-  console.log(report.errors.length?'Cannot be patched:\n - '+report.errors.join('\n - '):'Ready to patch.');
+  console.log(macBundle?macInstallError:report.errors.length?'Cannot be patched:\n - '+report.errors.join('\n - '):'Ready to patch.');
   return;
  }
  if(report.errors.length)throw Error('Cannot patch '+label+':\n - '+report.errors.join('\n - '));

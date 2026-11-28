@@ -30,6 +30,8 @@ Live, animated backgrounds for the [Antigravity](https://antigravity.google) des
 - Linux, macOS, or Windows, with Antigravity installed in a default location (`/opt/Antigravity` or `/usr/share/antigravity` on Linux, `/Applications/Antigravity.app` on macOS, `%LOCALAPPDATA%\Programs\antigravity` or `%ProgramFiles%\Antigravity` on Windows), or passed as an argument / `ANTIGRAVITY_APP_PATH`.
 - [Node.js](https://nodejs.org) 18 or newer.
 
+Signed macOS builds of Antigravity cannot use this mod. Replacing an archive inside the signed app breaks macOS signature verification. If an earlier install caused a “damaged” warning, follow [Uninstall](#uninstall) below.
+
 Versions **2.29.0** and **2.28.2** were inspected by hand. Other versions are checked automatically before anything is changed (see [Safety checks](#safety-checks)), and the installer refuses any build that fails them.
 
 ## Install
@@ -38,7 +40,7 @@ Versions **2.29.0** and **2.28.2** were inspected by hand. Other versions are ch
 
 Close Antigravity completely, then run one command in Terminal (macOS / Linux) or PowerShell (Windows):
 
-**macOS & Linux:**
+**Linux (also works with unsigned macOS builds):**
 ```bash
 curl -fsSL https://raw.githubusercontent.com/erlttt0/antigravity-ascii-wallpapers/main/install.sh | bash
 ```
@@ -118,6 +120,8 @@ $env:ASCII_WALLPAPERS_ACTION = "uninstall"; irm https://raw.githubusercontent.co
 ```
 
 Or from a local folder: `node manage-wallpapers.cjs restore` (`uninstall` is an alias for `restore`). The original archive is kept next to the app as `app.asar.ascii-wallpapers.backup`. Restore checks hashes first and refuses to overwrite a newer app version.
+
+On signed macOS builds, uninstall also removes the wallpaper backup and receipt files from the app bundle and verifies the restored code signature. If the backup is missing or verification fails, replace the app with a [fresh download from Google](https://antigravity.google/download).
 
 ## Safety checks
 
