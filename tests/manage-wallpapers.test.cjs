@@ -1367,15 +1367,16 @@ async function runTrack2AsyncTests() {
     const oobLen = Buffer.concat([sentinel, Buffer.from([1, 99]), Buffer.from('00000')]);
 
     const prevRead = fs.readFileSync, prevExists = fs.existsSync, prevPlat = process.platform;
+    const missingApp = path.join(os.tmpdir(), 'missing-appearance-fuse-fixture', 'Contents');
     try {
       Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true });
       fs.existsSync = () => true;
       fs.readFileSync = () => badSchema;
-      assert.strictEqual(installer.asarIntegrityFuse(), 'unknown', 'Fuse wire with schemaVersion !== 1 must return unknown');
+      assert.strictEqual(installer.asarIntegrityFuse(missingApp), 'unknown', 'Fuse wire with schemaVersion !== 1 must return unknown');
       fs.readFileSync = () => oobLen;
-      assert.strictEqual(installer.asarIntegrityFuse(), 'unknown', 'Fuse wire with out-of-bounds length must return unknown');
+      assert.strictEqual(installer.asarIntegrityFuse(missingApp), 'unknown', 'Fuse wire with out-of-bounds length must return unknown');
       fs.readFileSync = () => Buffer.concat([sliceOff, Buffer.from('FAT_ARCH_GAP'), sliceOn]);
-      assert.strictEqual(installer.asarIntegrityFuse(), 'on', 'Multi-slice binary with fuse enabled in second slice must return on');
+      assert.strictEqual(installer.asarIntegrityFuse(missingApp), 'on', 'Multi-slice binary with fuse enabled in second slice must return on');
     } finally {
       Object.defineProperty(process, 'platform', { value: prevPlat, configurable: true });
       fs.existsSync = prevExists;
@@ -1387,7 +1388,11 @@ async function runTrack2AsyncTests() {
     try {
       const appDir = path.join(streamRoot, 'app');
       fs.mkdirSync(appDir, { recursive: true });
-      const exePath = path.join(appDir, process.platform === 'win32' ? 'Antigravity.exe' : 'antigravity');
+      const exeName = process.platform === 'darwin'
+        ? path.join('Frameworks', 'Electron Framework.framework', 'Electron Framework')
+        : process.platform === 'win32' ? 'Antigravity.exe' : 'antigravity';
+      const exePath = path.join(appDir, exeName);
+      fs.mkdirSync(path.dirname(exePath), { recursive: true });
       const chunkBoundary = 4 * 1024 * 1024 - 16;
       const bigBuf = Buffer.alloc(5 * 1024 * 1024, 0x90);
       sliceOff.copy(bigBuf, chunkBoundary);
@@ -1478,6 +1483,22 @@ async function runTrack2AsyncTests() {
 
       // 3. Full lifecycle: status -> verify -> install -> idempotent install -> app update rotation -> uninstall -> corrupt receipt
       console.log = () => {}; console.warn = () => {};
+      const signedContents = path.join(tmpApp, 'Antigravity.app', 'Contents');
+      const signedResources = path.join(signedContents, 'Resources');
+      const signedArchive = path.join(signedResources, 'app.asar');
+      fs.mkdirSync(path.join(signedContents, '_CodeSignature'), { recursive: true });
+      fs.mkdirSync(signedResources);
+      fs.copyFileSync(asarPath, signedArchive);
+      fs.writeFileSync(path.join(signedContents, '_CodeSignature', 'CodeResources'), 'signature seal');
+      try {
+        Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true });
+        process.argv = ['node', 'manage-wallpapers.cjs', 'install', signedArchive];
+        assert.throws(() => installer.main(), /unavailable for signed macOS builds/);
+        assert.deepStrictEqual(fs.readdirSync(signedResources), ['app.asar']);
+        assert.deepStrictEqual(fs.readFileSync(signedArchive), fs.readFileSync(asarPath));
+      } finally {
+        Object.defineProperty(process, 'platform', { value: origPlat, configurable: true });
+      }
       const origBytes = fs.readFileSync(asarPath);
       process.argv = ['node', 'manage-wallpapers.cjs', 'status', appOne];
       installer.main();
