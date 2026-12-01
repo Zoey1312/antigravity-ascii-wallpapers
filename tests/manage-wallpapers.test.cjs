@@ -635,11 +635,12 @@ function createUiHarness(initialHidden = false, opts = {}) {
 
   const store = { 'asciiWallpaperPreferences.v1': opts.initialPrefs || '', ...(opts.initialStore || {}) };
   const window = {
-    innerWidth: opts.innerWidth || 1200, devicePixelRatio: 1,
+    innerWidth: opts.innerWidth || 1200, innerHeight: opts.innerHeight, devicePixelRatio: 1,
     self: opts.winSelf, top: opts.winTop,
     addEventListener(n, fn) { (winListeners[n] ||= []).push(fn); },
     removeEventListener(n, fn) { winListeners[n] = (winListeners[n] || []).filter(f => f !== fn); }
   };
+  if (opts.setup) opts.setup({ document, root, shell, topBar, sheet, darkExisting, makeEl });
   const computedFn = opts.getComputedStyle || (() => ({ getPropertyValue: () => '' }));
   const useElectron = Boolean(opts.useElectron || opts.getPrefs || opts.savePrefs);
   const ipcRenderer = {
@@ -653,6 +654,7 @@ function createUiHarness(initialHidden = false, opts = {}) {
   const sandbox = {
     window, document, navigator: { platform: 'Win32', userAgent: 'Chrome' }, devicePixelRatio: 1,
     get innerWidth() { return window.innerWidth; },
+    get innerHeight() { return window.innerHeight; },
     location: { origin: opts.origin || 'https://example.invalid' },
     localStorage: { getItem: k => store[k] || null, setItem: (k, v) => { store[k] = v; } },
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
@@ -673,7 +675,7 @@ function createUiHarness(initialHidden = false, opts = {}) {
     setInterval: (cb, ms) => { const id = nextId++; intervals.push({ id, cb, ms }); return id; },
     clearInterval: id => { const i = intervals.findIndex(x => x.id === id); if (i >= 0) intervals.splice(i, 1); },
     performance: { now: () => 100 },
-    drawAsciiScene: (ctx, w, h, t) => { drawCalls.push({ w, h, id: t.id }); }
+    drawAsciiScene: (ctx, w, h, t, s, str, calm) => { drawCalls.push({ w, h, id: t.id, calm }); }
   };
   new Function(...Object.keys(sandbox), asciiSource)(...Object.values(sandbox));
   return {
@@ -1651,6 +1653,86 @@ async function runTrack2AsyncTests() {
       /verification failed/i,
       'repack() must reject corrupted multi-block integrity.blocks entry'
     );
+  }
+
+  // Test 23: Outer window titlebar above .agy-shell (Antigravity 2.31+ layout)
+  {
+    let appWrap, outerBar, outerInner;
+    const uiOuter = createUiHarness(false, {
+      innerWidth: 1280,
+      innerHeight: 720,
+      initialPrefs: JSON.stringify({ theme: 'boats', recolor: true }),
+      setup: ({ document, root, shell, topBar, sheet, makeEl }) => {
+        document.documentElement.setAttribute('class', 'dark');
+        root.setAttribute('class', 'dark');
+        shell.remove();
+        topBar.remove();
+        // Tall sidebar .shrink-0 inside .agy-shell must NOT inflate topHeight
+        const sideShrink = makeEl('div');
+        sideShrink.setAttribute('class', 'shrink-0');
+        sideShrink._rect = { left: 0, top: 36, width: 220, height: 684, right: 220, bottom: 720 };
+        shell.prepend(sideShrink);
+        shell._rect = { left: 0, top: 36, width: 1280, height: 684, right: 1280, bottom: 720 };
+        sheet._rect = { left: 220, top: 36, width: 1060, height: 684, right: 1280, bottom: 720 };
+
+        appWrap = makeEl('div');
+        appWrap.setAttribute('class', 'app-wrap');
+        outerBar = makeEl('div');
+        outerBar.setAttribute('class', 'outer-titlebar');
+        outerBar._rect = { left: 0, top: 0, width: 1280, height: 36, right: 1280, bottom: 36 };
+        outerInner = makeEl('div');
+        outerInner.setAttribute('class', 'outer-titlebar-inner');
+        outerInner._rect = { left: 0, top: 0, width: 700, height: 36, right: 700, bottom: 36 };
+        const menuBtn = makeEl('button');
+        menuBtn.textContent = 'Antigravity';
+        menuBtn._rect = { left: 12, top: 6, width: 80, height: 24, right: 92, bottom: 30 };
+        outerInner.append(menuBtn);
+        outerBar.append(outerInner);
+        appWrap.append(outerBar, shell);
+        root.append(appWrap);
+      }
+    });
+
+    assert.strictEqual(outerBar.getAttribute('data-aw-topbar'), '', 'Outer titlebar above .agy-shell must receive data-aw-topbar');
+    assert.strictEqual(outerInner.getAttribute('data-aw-topbar-inner'), '', 'Inner titlebar layout container must receive data-aw-topbar-inner');
+    assert.strictEqual(appWrap.getAttribute('data-aw-shell-wrap'), '', 'Shell wrapper ancestor must receive data-aw-shell-wrap');
+    assert.strictEqual(uiOuter.root.getAttribute('data-aw-shell-wrap'), '', '#root ancestor must receive data-aw-shell-wrap');
+    assert(uiOuter.document.documentElement.classList.contains('light') && !uiOuter.document.documentElement.classList.contains('dark'), 'setMode must flip html.dark to .light for light themes');
+    assert(uiOuter.root.classList.contains('light') && !uiOuter.root.classList.contains('dark'), 'setMode must flip #root.dark to .light for light themes');
+
+    const bodyCanvas = uiOuter.document.body.children.find(c => c.id === 'agy-ascii-scene');
+    assert(bodyCanvas, 'When .agy-shell sits below an outer titlebar, canvas must mount on document.body to cover y=0');
+    assert.strictEqual(bodyCanvas.style.position, 'fixed', 'Full-viewport canvas on document.body must use position: fixed');
+    assert.strictEqual(uiOuter.drawCalls.at(-1)?.w, 1280, 'Full-viewport canvas must render at full window.innerWidth');
+    assert.strictEqual(uiOuter.drawCalls.at(-1)?.h, 720, 'Full-viewport canvas must render at full window.innerHeight');
+    assert.strictEqual(uiOuter.drawCalls.at(-1)?.calm?.t, 36, 'calmBox.t must match outer titlebar height (36) and ignore tall sidebar .shrink-0');
+
+    const sr = uiOuter.getHost().shadowRoot;
+    assert.strictEqual(sr.querySelector('.panel').style.top, '42px', 'Theme picker panel must dock 6px below outer titlebar');
+
+    const css = uiOuter.document.getElementById('agy-ascii-style').textContent;
+    assert(css.includes('html:has(> body[data-aw-theme])'), 'CSS must override html background while theme is active');
+    assert(css.includes('[data-aw-topbar]') && css.includes('[data-aw-topbar-inner]') && css.includes('[data-aw-shell-wrap]'), 'CSS must style outer titlebar and transparent shell wrappers');
+
+    // Switching to Off must remove chrome tags and restore html/root mode classes
+    sr.querySelector('.reset').dispatchEvent({ type: 'click' });
+    assert.strictEqual(outerBar.getAttribute('data-aw-topbar'), null, 'Off mode must remove data-aw-topbar');
+    assert.strictEqual(outerInner.getAttribute('data-aw-topbar-inner'), null, 'Off mode must remove data-aw-topbar-inner');
+    assert.strictEqual(appWrap.getAttribute('data-aw-shell-wrap'), null, 'Off mode must remove data-aw-shell-wrap');
+    assert(uiOuter.document.documentElement.classList.contains('dark') && !uiOuter.document.documentElement.classList.contains('light'), 'Off mode must restore html.dark');
+    assert(uiOuter.root.classList.contains('dark') && !uiOuter.root.classList.contains('light'), 'Off mode must restore #root.dark');
+
+    // Re-enabling theme (including wallpaper-only !full mode) must re-apply topbar tags and CSS
+    sr.querySelector('.recolor').checked = false;
+    sr.querySelector('.recolor').dispatchEvent({ type: 'change' });
+    sr.querySelector('[data-theme="sakura"]').dispatchEvent({ type: 'click' });
+    assert.strictEqual(outerBar.getAttribute('data-aw-topbar'), '', 'Selecting theme after Off must re-apply data-aw-topbar');
+    const cssNonFull = uiOuter.document.getElementById('agy-ascii-style').textContent;
+    assert(cssNonFull.includes('[data-aw-topbar]') && cssNonFull.includes('html:has(> body[data-aw-theme])'), 'Wallpaper-only (!full) branch must also style outer topbar');
+
+    uiOuter.window.__agyAsciiDispose();
+    assert.strictEqual(outerBar.getAttribute('data-aw-topbar'), null, 'dispose() must remove data-aw-topbar');
+    assert.strictEqual(uiOuter.document.body.children.find(c => c.id === 'agy-ascii-scene'), undefined, 'dispose() must remove full-viewport canvas from document.body');
   }
 
   console.log('Tests passed.');
