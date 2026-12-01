@@ -30,7 +30,8 @@ $Files = @(
   'ascii-wallpapers.js',
   'model-slider.js',
   'wallpaper-scenes.js',
-  'wallpapers-main.js'
+  'wallpapers-main.js',
+  'version.json'
 )
 
 Write-Host ""

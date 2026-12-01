@@ -1830,8 +1830,11 @@ async function runTrack2AsyncTests() {
     assert.strictEqual(JSON.parse(uiSlider.store['asciiWallpaperPreferences.v1']).autoUpdate, false, 'Unchecking Auto-update must persist autoUpdate: false');
 
     const mainSrc = fs.readFileSync(path.join(rootDir, 'wallpapers-main.js'), 'utf8');
-    assert(mainSrc.includes('ascii-wallpapers:update-status') && mainSrc.includes('ascii-wallpapers:apply-update'), 'wallpapers-main.js must register auto-update IPC handlers');
-    assert(manageCjs.includes('__AGY_WALLPAPERS_META') && manageCjs.includes('modHash'), 'manage-wallpapers.cjs must stamp modHash metadata for auto-updates');
+    const verJson = JSON.parse(fs.readFileSync(path.join(rootDir, 'version.json'), 'utf8'));
+    assert(/^\d+\.\d+\.\d+$/.test(verJson.version), 'version.json must contain a valid semver version string');
+    assert(installSh.includes('version.json') && installPs1.includes('version.json'), 'installers must download version.json');
+    assert(mainSrc.includes('ascii-wallpapers:update-status') && mainSrc.includes('ascii-wallpapers:apply-update') && mainSrc.includes('compareSemver'), 'wallpapers-main.js must register version.json auto-update IPC handlers');
+    assert(manageCjs.includes('__AGY_WALLPAPERS_META') && manageCjs.includes('modVersion'), 'manage-wallpapers.cjs must stamp modVersion metadata for auto-updates');
 
     sliderToggle.checked = false;
     sliderToggle.dispatchEvent({ type: 'change' });

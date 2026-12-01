@@ -1,15 +1,15 @@
-/* Isolated wallpaper preferences and optional auto-updater; never writes Antigravity's settings file. */
+/* Isolated wallpaper preferences and optional version.json auto-updater; never writes Antigravity's settings file. */
 ;(() => {
   'use strict';
   const {app,ipcMain}=require('electron');
-  const fs=require('fs'), path=require('path'), crypto=require('crypto'), vm=require('vm');
+  const fs=require('fs'), path=require('path'), vm=require('vm');
   const {spawn}=require('child_process');
   const THEMES=new Set(['off','clouds','aurora','lagoon','koi','jelly','boats','sakura','fireflies','moon','dunes','rain','snow','lanterns','meadow','galaxy','bamboo','code','tide','autumn','alpine','retro','lava','catnap','supercell','vents','candles','neon','blackhole','volcano','starry','radar','saturn','kelp','glitch','peacock','blueprint','stainedglass','inkwash','glacier','balloons','reef','popart','cranes','tea','oasis','lavender','windmills','island','opart','zen']);
   const MOD_FILES=['manage-wallpapers.cjs','wallpaper-scenes.js','ascii-wallpapers.js','model-slider.js','wallpapers-main.js'];
-  const REPO='erlttt0/antigravity-ascii-wallpapers';
+  const BASE_RAW='https://raw.githubusercontent.com/erlttt0/antigravity-ascii-wallpapers/main';
   const META=globalThis.__AGY_WALLPAPERS_META||{};
+  const CURRENT_VERSION=String(META.modVersion||'0.0.0').trim();
   const file=()=>path.join(app.getPath('userData'),'ascii-wallpapers-preferences.json');
-  const updaterFile=()=>path.join(app.getPath('userData'),'ascii-wallpapers-updater.json');
   const stagingRoot=()=>path.join(app.getPath('userData'),'ascii-wallpapers-staging');
   function assertOrigin(event){
     const sf=event?.senderFrame,sender=event?.sender;
@@ -28,6 +28,15 @@
       return p?.autoUpdate!==false;
     }catch{return true;}
   }
+  function compareSemver(a,b){
+    const pa=String(a||'0.0.0').replace(/^v/i,'').split('.').map(n=>parseInt(n,10)||0);
+    const pb=String(b||'0.0.0').replace(/^v/i,'').split('.').map(n=>parseInt(n,10)||0);
+    for(let i=0;i<Math.max(pa.length,pb.length,3);i++){
+      const da=pa[i]||0,db=pb[i]||0;
+      if(da!==db)return da>db?1:-1;
+    }
+    return 0;
+  }
   ipcMain.handle('ascii-wallpapers:get',event=>{
     assertOrigin(event);
     return readPrefsRaw();
@@ -45,27 +54,17 @@
     try{fs.writeFileSync(tmp,data,'utf8');fs.renameSync(tmp,target);}catch(e){try{fs.unlinkSync(tmp);}catch{}throw e;}
   });
 
-  // Auto-updater: checks GitHub main for newer mod commits, pre-stages & verifies files,
-  // and applies after Antigravity exits (when app.asar is unlocked) or on "Update & Restart".
-  let updateStatus={state:'idle',sha:'',dir:''};
+  // Versioned auto-updater: checks version.json on main; only downloads & stages when remote.version > installed version.
+  let updateStatus={state:'idle',version:'',notes:'',currentVersion:CURRENT_VERSION,dir:''};
   let checkInFlight=null;
   let helperSpawned=false;
 
-  function readUpdaterState(){
-    try{return JSON.parse(fs.readFileSync(updaterFile(),'utf8'));}catch{return {};}
-  }
-  function writeUpdaterState(st){
-    try{
-      const target=updaterFile();
-      fs.mkdirSync(path.dirname(target),{recursive:true});
-      fs.writeFileSync(target,JSON.stringify(st),'utf8');
-    }catch{}
-  }
-  async function fetchText(url,headers={}){
+  async function fetchText(url){
     const ctrl=new AbortController();
     const t=setTimeout(()=>ctrl.abort(),10000);
     try{
-      const r=await fetch(url,{signal:ctrl.signal,headers:{'User-Agent':'antigravity-ascii-wallpapers',...headers}});
+      const sep=url.includes('?')?'&':'?';
+      const r=await fetch(`${url}${sep}t=${Date.now()}`,{signal:ctrl.signal,cache:'no-store',headers:{'User-Agent':'antigravity-ascii-wallpapers'}});
       if(!r.ok)throw Error(`HTTP ${r.status}`);
       return await r.text();
     }finally{clearTimeout(t);}
@@ -130,43 +129,40 @@ function alive(pid){if(!pid)return false;try{process.kill(pid,0);return true;}ca
     }
   }
   async function checkForUpdate(force=false){
-    if(!META.modHash||!META.archive||typeof fetch!=='function')return updateStatus;
+    if(!META.archive||typeof fetch!=='function')return updateStatus;
     if(!force&&!isAutoUpdateEnabled())return updateStatus;
     if(checkInFlight)return checkInFlight;
     checkInFlight=(async()=>{
       const prev=updateStatus;
       updateStatus={...prev,state:'checking'};
       try{
-        const sha=(await fetchText(`https://api.github.com/repos/${REPO}/commits/main`,{Accept:'application/vnd.github.sha'})).trim();
-        if(!/^[0-9a-f]{40}$/i.test(sha))throw Error('Invalid commit sha');
-        const st=readUpdaterState();
-        if(!force&&st.checkedSha===sha&&prev.state!=='ready'){
-          updateStatus={state:'up-to-date',sha,dir:''};
+        const manifestText=await fetchText(`${BASE_RAW}/version.json`);
+        const manifest=JSON.parse(manifestText);
+        const remoteVer=String(manifest?.version||'').trim();
+        const remoteNotes=String(manifest?.notes||'').trim().slice(0,200);
+        if(!/^\d+\.\d+\.\d+/.test(remoteVer))throw Error('Invalid version.json');
+        if(compareSemver(remoteVer,CURRENT_VERSION)<=0){
+          updateStatus={state:'up-to-date',version:CURRENT_VERSION,notes:'',currentVersion:CURRENT_VERSION,dir:''};
           return updateStatus;
         }
-        const stageDir=path.join(stagingRoot(),sha);
+        if(prev.state==='ready'&&prev.version===remoteVer&&prev.dir&&fs.existsSync(path.join(prev.dir,'apply-update.cjs'))){
+          updateStatus=prev;
+          return updateStatus;
+        }
+        const safeVer=remoteVer.replace(/[^0-9A-Za-z._-]/g,'');
+        const stageDir=path.join(stagingRoot(),safeVer);
         fs.mkdirSync(stageDir,{recursive:true});
-        const bufs=[];
+        fs.writeFileSync(path.join(stageDir,'version.json'),manifestText,'utf8');
         for(const f of MOD_FILES){
-          const txt=await fetchText(`https://raw.githubusercontent.com/${REPO}/${sha}/${f}`);
-          // Syntax-check every downloaded JS/CJS file before staging
+          const txt=await fetchText(`${BASE_RAW}/${f}`);
           new vm.Script('(function(exports,require,module,__filename,__dirname){'+txt+'\n})',{filename:f});
-          const b=Buffer.from(txt,'utf8');
-          fs.writeFileSync(path.join(stageDir,f),b);
-          bufs.push(b);
-        }
-        const remoteHash=crypto.createHash('sha256').update(Buffer.concat(bufs)).digest('hex');
-        if(remoteHash===META.modHash){
-          try{fs.rmSync(stageDir,{recursive:true,force:true});}catch{}
-          writeUpdaterState({checkedSha:sha,checkedAt:Date.now()});
-          updateStatus={state:'up-to-date',sha,dir:''};
-          return updateStatus;
+          fs.writeFileSync(path.join(stageDir,f),txt,'utf8');
         }
         fs.writeFileSync(path.join(stageDir,'apply-update.cjs'),buildApplyHelper(),'utf8');
-        updateStatus={state:'ready',sha,dir:stageDir};
+        updateStatus={state:'ready',version:remoteVer,notes:remoteNotes,currentVersion:CURRENT_VERSION,dir:stageDir};
         return updateStatus;
       }catch{
-        updateStatus=prev.state==='ready'?prev:{state:'idle',sha:'',dir:''};
+        updateStatus=prev.state==='ready'?prev:{state:'idle',version:'',notes:'',currentVersion:CURRENT_VERSION,dir:''};
         return updateStatus;
       }finally{
         checkInFlight=null;
@@ -175,14 +171,15 @@ function alive(pid){if(!pid)return false;try{process.kill(pid,0);return true;}ca
     return checkInFlight;
   }
 
+  const publicStatus=st=>({state:st.state,version:st.version,notes:st.notes,currentVersion:st.currentVersion});
+
   ipcMain.handle('ascii-wallpapers:update-status',event=>{
     assertOrigin(event);
-    return {state:updateStatus.state,sha:updateStatus.sha?updateStatus.sha.slice(0,7):''};
+    return publicStatus(updateStatus);
   });
   ipcMain.handle('ascii-wallpapers:check-update',async event=>{
     assertOrigin(event);
-    const res=await checkForUpdate(true);
-    return {state:res.state,sha:res.sha?res.sha.slice(0,7):''};
+    return publicStatus(await checkForUpdate(true));
   });
   ipcMain.handle('ascii-wallpapers:apply-update',event=>{
     assertOrigin(event);

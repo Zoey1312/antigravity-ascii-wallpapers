@@ -360,10 +360,14 @@
   function refreshUpdateBar(){
     if(!native||!shadow)return;
     native.updateStatus?.()?.then?.(st=>{
-      const bar=shadow?.querySelector('.update-bar'),txt=bar?.querySelector('span');
+      const bar=shadow?.querySelector('.update-bar'),txt=bar?.querySelector('span'),ver=shadow?.querySelector('.count');
+      if(ver&&st?.currentVersion&&st.currentVersion!=='0.0.0')ver.textContent=`${themes.length} · v${st.currentVersion}`;
       if(!bar)return;
-      if(st?.state==='ready'){bar.hidden=false;if(txt)txt.textContent=`Update ready${st.sha?' ('+st.sha+')':''}`;}
-      else bar.hidden=true;
+      if(st?.state==='ready'){
+        bar.hidden=false;
+        if(txt)txt.textContent=st.version?`v${st.version} ready`:'Update ready';
+        if(st.notes)bar.title=st.notes;
+      }else bar.hidden=true;
     })?.catch?.(()=>{});
   }
   function toggle(value,focus=true){open=value;if(open)quotaList(false);shadow.querySelector('.panel').hidden=!open;shadow.querySelector('.trigger').setAttribute('aria-expanded',String(open));syncLayout();if(open){const active=shadow.querySelector(`[data-theme="${prefs.theme==='off'?'clouds':prefs.theme}"]`),target=active&&!active.hidden?active:shadow.querySelector('.choice:not([hidden])')||shadow.querySelector('.search');target?.focus({preventScroll:true});if(target?.classList?.contains('choice'))target.scrollIntoView({block:'nearest',inline:'center'});previews(true);refreshUpdateBar();}else{stopPreviews();if(focus)shadow.querySelector('.trigger').focus();}}

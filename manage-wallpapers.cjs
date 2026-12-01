@@ -306,8 +306,10 @@ function main(){
  }else if(r&&digest!==r.original)state='removed by an app update';
  const MOD_FILES=['manage-wallpapers.cjs','wallpaper-scenes.js','ascii-wallpapers.js','model-slider.js','wallpapers-main.js'];
  const modHash=sha(Buffer.concat(MOD_FILES.map(f=>fs.readFileSync(path.join(__dirname,f)))));
+ let modVersion='0.0.0';
+ try{modVersion=String(JSON.parse(fs.readFileSync(path.join(__dirname,'version.json'),'utf8'))?.version||'0.0.0').trim();}catch{}
  const script=fs.readFileSync(path.join(__dirname,'wallpaper-scenes.js'),'utf8')+'\n'+fs.readFileSync(path.join(__dirname,'ascii-wallpapers.js'),'utf8')+'\n'+fs.readFileSync(path.join(__dirname,'model-slider.js'),'utf8');
- const mainScript=`globalThis.__AGY_WALLPAPERS_META=${JSON.stringify({modHash,archive})};\n`+fs.readFileSync(path.join(__dirname,'wallpapers-main.js'),'utf8');
+ const mainScript=`globalThis.__AGY_WALLPAPERS_META=${JSON.stringify({modVersion,modHash,archive})};\n`+fs.readFileSync(path.join(__dirname,'wallpapers-main.js'),'utf8');
  const report=inspect(original,script,mainScript,appDir);
  const label='Antigravity '+report.version+(report.verified?' (hand-verified build)':' (checked automatically)');
  for(const w of report.warnings)console.warn('Note: '+w+'.');
@@ -332,7 +334,7 @@ function main(){
    try{fs.writeFileSync(backup,original,{flag:'wx'});}catch(e){if(['EACCES','EPERM'].includes(e.code))throw permissionError(backup);throw e;}
    createdBackup=true;
   }
-  const next={version:report.version,verified:report.verified,original:sha(original),patched:sha(patched),installedAt:new Date().toISOString(),backup};
+  const next={version:report.version,modVersion,verified:report.verified,original:sha(original),patched:sha(patched),installedAt:new Date().toISOString(),backup};
   replace(patched,archive);
   swapped=true;
   // Written only after a successful swap, so a failed swap rolls back and leaves prior state intact.

@@ -12,6 +12,7 @@ FILES=(
   "model-slider.js"
   "wallpaper-scenes.js"
   "wallpapers-main.js"
+  "version.json"
 )
 
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
