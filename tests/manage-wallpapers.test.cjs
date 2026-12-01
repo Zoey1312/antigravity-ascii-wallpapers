@@ -1739,6 +1739,7 @@ async function runTrack2AsyncTests() {
   {
     const sliderSource = fs.readFileSync(path.join(rootDir, 'model-slider.js'), 'utf8');
     const vm = require('vm');
+    assert(!/\bcustomElements\.define\s*\(/.test(sliderSource), 'model-slider.js must not call customElements.define (disallowed in Electron isolated preloads)');
     assert.doesNotThrow(() => new vm.Script('const tail = 1\n' + sliderSource), 'model-slider.js must be ASI-safe and compile cleanly');
 
     const fakeWin = {};
