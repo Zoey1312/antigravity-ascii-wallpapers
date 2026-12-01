@@ -1822,6 +1822,17 @@ async function runTrack2AsyncTests() {
       'Side panel body must have a frosted tint without expensive :has() selectors'
     );
 
+    const autoUpdToggle = sr.querySelector('.auto-update-pref');
+    assert(autoUpdToggle && autoUpdToggle.checked === true, 'Adjust panel must expose Auto-update checkbox checked by default');
+    autoUpdToggle.checked = false;
+    autoUpdToggle.dispatchEvent({ type: 'change' });
+    await flushMicro();
+    assert.strictEqual(JSON.parse(uiSlider.store['asciiWallpaperPreferences.v1']).autoUpdate, false, 'Unchecking Auto-update must persist autoUpdate: false');
+
+    const mainSrc = fs.readFileSync(path.join(rootDir, 'wallpapers-main.js'), 'utf8');
+    assert(mainSrc.includes('ascii-wallpapers:update-status') && mainSrc.includes('ascii-wallpapers:apply-update'), 'wallpapers-main.js must register auto-update IPC handlers');
+    assert(manageCjs.includes('__AGY_WALLPAPERS_META') && manageCjs.includes('modHash'), 'manage-wallpapers.cjs must stamp modHash metadata for auto-updates');
+
     sliderToggle.checked = false;
     sliderToggle.dispatchEvent({ type: 'change' });
     await flushMicro();
