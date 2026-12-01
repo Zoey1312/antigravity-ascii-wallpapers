@@ -304,7 +304,7 @@ function main(){
   if(sha(original)!==r.original)throw Error('Original backup checksum does not match');
   state='installed';
  }else if(r&&digest!==r.original)state='removed by an app update';
- const script=fs.readFileSync(path.join(__dirname,'wallpaper-scenes.js'),'utf8')+'\n'+fs.readFileSync(path.join(__dirname,'ascii-wallpapers.js'),'utf8');
+ const script=fs.readFileSync(path.join(__dirname,'wallpaper-scenes.js'),'utf8')+'\n'+fs.readFileSync(path.join(__dirname,'model-slider.js'),'utf8')+'\n'+fs.readFileSync(path.join(__dirname,'ascii-wallpapers.js'),'utf8');
  const mainScript=fs.readFileSync(path.join(__dirname,'wallpapers-main.js'),'utf8');
  const report=inspect(original,script,mainScript,appDir);
  const label='Antigravity '+report.version+(report.verified?' (hand-verified build)':' (checked automatically)');

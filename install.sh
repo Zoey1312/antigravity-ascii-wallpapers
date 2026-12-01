@@ -9,6 +9,7 @@ BASE_URL="https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/${REF}"
 FILES=(
   "manage-wallpapers.cjs"
   "ascii-wallpapers.js"
+  "model-slider.js"
   "wallpaper-scenes.js"
   "wallpapers-main.js"
 )

@@ -28,6 +28,7 @@ $BaseUrl = "https://raw.githubusercontent.com/$RepoOwner/$RepoName/$Ref"
 $Files = @(
   'manage-wallpapers.cjs',
   'ascii-wallpapers.js',
+  'model-slider.js',
   'wallpaper-scenes.js',
   'wallpapers-main.js'
 )

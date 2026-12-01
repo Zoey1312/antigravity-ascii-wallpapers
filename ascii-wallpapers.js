@@ -64,7 +64,7 @@
   const windowAPI=typeof electronNativeAPI!=='undefined'?electronNativeAPI:window.electronNative;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const GLYPHS=['ascii','braille','blocks','katakana'],SCALES=['fine','normal','chunky'];
-  let prefs={theme:'clouds',intensity:100,paused:reduced.matches,reactive:true,recolor:true,glyphs:'ascii',scale:'normal',quota:true};
+  let prefs={theme:'clouds',intensity:100,paused:reduced.matches,reactive:true,recolor:true,glyphs:'ascii',scale:'normal',quota:true,modelSlider:true};
   let alive=true,suspended=false,open=false,shell,sheet,canvas,ctx,host,shadow,style,observer,resizeObserver;
   let sceneWidth=0,sceneHeight=0,calmBox=null;
   let raf=0,last=0,time=0,layoutTimer=0,resizeRaf=0,previewRaf=0,saveQueue=Promise.resolve(),lastPreview=-1,triggerAnchor=null,outerTopBar=null,canvasFull=false,needsModeSync=false;
@@ -73,7 +73,7 @@
   // Agent activity: energy eases toward 1 while agents run; pulse is a one-shot ripple when one finishes.
   let agents=0,energy=0,pulse=0,unhookAgents=null;
   const current=()=>themes.find(t=>t.id===prefs.theme)||themes[0];
-  function validate(p){return {theme:p?.theme==='off'||themes.some(t=>t.id===p?.theme)?p.theme:'clouds',intensity:Number.isFinite(p?.intensity)?Math.min(100,Math.max(15,p.intensity)):100,paused:typeof p?.paused==='boolean'?p.paused:reduced.matches,reactive:p?.reactive!==false,recolor:p?.recolor!==false,glyphs:GLYPHS.includes(p?.glyphs)?p.glyphs:'ascii',scale:SCALES.includes(p?.scale)?p.scale:'normal',quota:p?.quota!==false};}
+  function validate(p){return {theme:p?.theme==='off'||themes.some(t=>t.id===p?.theme)?p.theme:'clouds',intensity:Number.isFinite(p?.intensity)?Math.min(100,Math.max(15,p.intensity)):100,paused:typeof p?.paused==='boolean'?p.paused:reduced.matches,reactive:p?.reactive!==false,recolor:p?.recolor!==false,glyphs:GLYPHS.includes(p?.glyphs)?p.glyphs:'ascii',scale:SCALES.includes(p?.scale)?p.scale:'normal',quota:p?.quota!==false,modelSlider:p?.modelSlider!==false};}
   // Antigravity already reports its running-agent count to the main process for the tray menu
   // (agent:update-active-count). Observe that call in this isolated preload instead of scraping the DOM.
   function hookAgents(){
@@ -158,6 +158,7 @@
       if(res.authErr&&seq===quotaSeq&&alive)res=await rpcOnce(true);
       if(seq!==quotaSeq||!alive)return;
       const status=res.user?.userStatus,groups=quotaSummary(res.summary?.response?.groups),configs=status?.cascadeModelConfigData?.clientModelConfigs;
+      if(Array.isArray(configs)&&configs.length)window.__agyModelSlider?.setConfigs?.(configs);
       if((!res.summary&&!status)||(!groups.length&&!Array.isArray(configs)))throw Error('quota unavailable');
       quota=groups.length?groups:quotaGroups(configs);
       quotaPlan=String(status?.userTier?.name||status?.planStatus?.planInfo?.planName||quotaPlan);quotaAt=Date.now();quotaFailed=false;
@@ -294,12 +295,14 @@
     const recolor=make('label',{title:'Recolor the sidebar, composer and title bar to match the scene'},'Theme app'),recolorBox=make('input',{type:'checkbox',class:'recolor'});recolor.prepend(recolorBox);
     const reactive=make('label',{title:'Speed up while agents run and ripple when one finishes'},'React to agents'),reactiveBox=make('input',{type:'checkbox',class:'reactive'});reactive.prepend(reactiveBox);
     const quotaPref=make('label',{title:'Show remaining model quota in the title bar'},'Show quota'),quotaBox=make('input',{type:'checkbox',class:'quota-pref'});quotaPref.prepend(quotaBox);
-    adjust.append(intensity,make('span',{class:'value'}),glyphLabel,scaleLabel,make('span',{class:'spacer'}),recolor,reactive,quotaPref);
+    const sliderPref=make('label',{title:'Use the animated model intelligence slider in the composer'},'Model slider'),sliderBox=make('input',{type:'checkbox',class:'model-slider-pref'});sliderPref.prepend(sliderBox);
+    adjust.append(intensity,make('span',{class:'value'}),glyphLabel,scaleLabel,make('span',{class:'spacer'}),recolor,reactive,quotaPref,sliderPref);
     panel.append(choices,adjust,make('div',{class:'save-error',role:'alert',hidden:''}),make('div',{class:'status','aria-live':'polite'}));
     const quotaChip=make('button',{class:'quota',type:'button','aria-expanded':'false','aria-controls':'quota-list',hidden:''}),quotaPanel=make('section',{class:'quota-list',id:'quota-list','aria-label':'Model quota',hidden:''});
     shadow.append(trigger,panel,quotaChip,quotaPanel);
     listen(quotaChip,'click',()=>{quotaList(quotaPanel.hidden);if(!quotaPanel.hidden)loadQuota();});
     listen(quotaBox,'change',()=>{prefs.quota=quotaBox.checked;showQuota();loadQuota();save();});
+    listen(sliderBox,'change',()=>{prefs.modelSlider=sliderBox.checked;window.__agyModelSlider?.setEnabled?.(prefs.modelSlider&&prefs.theme!=='off');save();});
     listen(trigger,'click',()=>toggle(!open));listen(close,'click',()=>toggle(false));listen(off,'click',()=>select('off'));
     listen(pause,'click',()=>{prefs.paused=!prefs.paused;apply();save();});
     listen(settings,'click',()=>{adjust.hidden=!adjust.hidden;settings.setAttribute('aria-expanded',String(!adjust.hidden));syncLayout();});
@@ -581,6 +584,9 @@
     const pause=shadow.querySelector('.pause');pause.textContent=prefs.paused?'Play':'Pause';pause.setAttribute('aria-pressed',String(prefs.paused));pause.disabled=off;
     const range=shadow.querySelector('input[type=range]'),glyphs=shadow.querySelector('.glyphs'),scale=shadow.querySelector('.scale'),recolor=shadow.querySelector('.recolor'),reactive=shadow.querySelector('.reactive');
     range.value=String(prefs.intensity);range.disabled=off;glyphs.value=prefs.glyphs;glyphs.disabled=off;scale.value=prefs.scale;scale.disabled=off;recolor.checked=prefs.recolor;recolor.disabled=off;reactive.checked=prefs.reactive;reactive.disabled=off;shadow.querySelector('.quota-pref').checked=prefs.quota;
+    const sliderBox=shadow.querySelector('.model-slider-pref');if(sliderBox){sliderBox.checked=prefs.modelSlider;sliderBox.disabled=off;}
+    window.__agyModelSlider?.setTheme?.(off?{light:hostIsLight()}:t);
+    window.__agyModelSlider?.setEnabled?.(!off&&prefs.modelSlider);
     shadow.querySelector('.value').textContent=prefs.intensity+'%';label();
     shadow.querySelector('.status').textContent=off?'Original appearance restored':`${t.name}, ${t.light?'light':'dark'} appearance`;
     render();syncLayout();schedule();
@@ -653,7 +659,7 @@
     if(!quotaTimer)quotaTimer=setInterval(loadQuota,60000);
     render();syncLayout();schedule();loadQuota();
   }
-  function dispose(){pauseActivity(false);unhookAgents?.();cleanups.forEach(f=>f());clearChromeTags();setMode(current(),true);delete document.body.dataset.awTheme;delete document.body.dataset.awMode;canvas?.remove();host?.remove();style?.remove();if(originalChrome)windowAPI?.setTitleBarOverlay(originalChrome)?.catch?.(()=>{});window.__agyAsciiInstalled=false;}
+  function dispose(){pauseActivity(false);unhookAgents?.();cleanups.forEach(f=>f());clearChromeTags();window.__agyModelSlider?.dispose?.();setMode(current(),true);delete document.body.dataset.awTheme;delete document.body.dataset.awMode;canvas?.remove();host?.remove();style?.remove();if(originalChrome)windowAPI?.setTitleBarOverlay(originalChrome)?.catch?.(()=>{});window.__agyAsciiInstalled=false;}
   async function start(){
     window.__agyAsciiDispose=dispose;
     listen(window,'pagehide',e=>{if(!e?.persisted)dispose();else pauseActivity(true);});

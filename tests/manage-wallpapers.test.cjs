@@ -1735,6 +1735,62 @@ async function runTrack2AsyncTests() {
     assert.strictEqual(uiOuter.document.body.children.find(c => c.id === 'agy-ascii-scene'), undefined, 'dispose() must remove full-viewport canvas from document.body');
   }
 
+  // Test 24: ChatGPT-style model intelligence slider (model-slider.js) parsing, grouping, bundling, and toggle
+  {
+    const sliderSource = fs.readFileSync(path.join(rootDir, 'model-slider.js'), 'utf8');
+    const vm = require('vm');
+    assert.doesNotThrow(() => new vm.Script('const tail = 1\n' + sliderSource), 'model-slider.js must be ASI-safe and compile cleanly');
+
+    const fakeWin = {};
+    fakeWin.self = fakeWin;
+    fakeWin.top = fakeWin;
+    new Function('window', sliderSource)(fakeWin);
+    assert(fakeWin.__agyModelSlider, 'model-slider.js must register window.__agyModelSlider');
+
+    const { parseModelLabel, groupModelConfigs } = fakeWin.__agyModelSlider;
+    assert.deepStrictEqual(parseModelLabel('Gemini 4 Neon Medium'), { baseName: 'Gemini 4 Neon', tierLabel: 'Medium', rawLabel: 'Gemini 4 Neon Medium' });
+    assert.deepStrictEqual(parseModelLabel('Claude Opus 5.5 (Extra High)'), { baseName: 'Claude Opus 5.5', tierLabel: 'Extra High', rawLabel: 'Claude Opus 5.5 (Extra High)' });
+    assert.deepStrictEqual(parseModelLabel('Gemini Flash'), { baseName: 'Gemini Flash', tierLabel: '', rawLabel: 'Gemini Flash' });
+
+    const grouped = groupModelConfigs([
+      { label: 'Gemini 4 Neon (Ultra)' },
+      { label: 'Gemini 4 Neon (Light)' },
+      { label: 'Gemini 4 Neon (Medium)' },
+      { label: 'Gemini 4 Neon (High)' },
+      { label: 'Gemini 4 Neon (Extra High)' },
+      { label: 'Claude Opus 5.5 (High)' },
+      { label: 'Claude Opus 5.5 (Low)' }
+    ]);
+    assert.strictEqual(grouped.length, 2, 'groupModelConfigs must group variants by base model name');
+    assert.deepStrictEqual(
+      grouped[0].variants.map(v => v.key),
+      ['Light', 'Medium', 'High', 'Extra High', 'Ultra'],
+      'groupModelConfigs must sort effort tiers from fastest to smartest'
+    );
+    assert.deepStrictEqual(
+      grouped[1].variants.map(v => v.key),
+      ['Low', 'High'],
+      'groupModelConfigs must sort Low before High'
+    );
+
+    const installSh = fs.readFileSync(path.join(rootDir, 'install.sh'), 'utf8');
+    const installPs1 = fs.readFileSync(path.join(rootDir, 'install.ps1'), 'utf8');
+    const manageCjs = fs.readFileSync(path.join(rootDir, 'manage-wallpapers.cjs'), 'utf8');
+    assert(installSh.includes('model-slider.js'), 'install.sh must download model-slider.js');
+    assert(installPs1.includes('model-slider.js'), 'install.ps1 must download model-slider.js');
+    assert(manageCjs.includes('model-slider.js'), 'manage-wallpapers.cjs must bundle model-slider.js into dist/preload.js');
+
+    const uiSlider = createUiHarness(false, { initialPrefs: JSON.stringify({ theme: 'boats', modelSlider: true }) });
+    const sr = uiSlider.getHost().shadowRoot;
+    const sliderToggle = sr.querySelector('.model-slider-pref');
+    assert(sliderToggle && sliderToggle.checked === true, 'Adjust panel must expose Model slider checkbox checked by default');
+    sliderToggle.checked = false;
+    sliderToggle.dispatchEvent({ type: 'change' });
+    await flushMicro();
+    assert.strictEqual(JSON.parse(uiSlider.store['asciiWallpaperPreferences.v1']).modelSlider, false, 'Unchecking Model slider must persist modelSlider: false');
+    uiSlider.window.__agyAsciiDispose();
+  }
+
   console.log('Tests passed.');
 }
 
