@@ -1531,6 +1531,7 @@
     let currentTheme = null;
     let currentQuota = null;
     let nativeBtn = null;
+    let cachedModeBtn = null;
     let overlay = null;
     let widget = null;
     let quotaOverlay = null;
@@ -1538,8 +1539,7 @@
     let bridgeStyle = null;
     let knownConfigs = [];
     let syncRaf = 0;
-    let burstRaf = 0;
-    let burstUntil = 0;
+    let transitionTimer = 0;
     let mutTimer = 0;
     let mutObserver = null;
     let btnObserver = null;
@@ -1547,6 +1547,7 @@
     let lastNativeText = '';
     let lastPosKey = '';
     let lastQuotaPosKey = '';
+    let lastQuotaRenderKey = '';
     let alive = true;
 
     function ensureBridgeStyle() {
@@ -1567,7 +1568,9 @@
     function releaseNativeBtn() {
       btnObserver?.disconnect();
       btnObserver = null;
+      cachedModeBtn = null;
       lastPosKey = '';
+      lastQuotaPosKey = '';
       if (nativeBtn) {
         nativeBtn.removeAttribute('data-aw-native-model-btn');
         nativeBtn = null;
@@ -1678,19 +1681,28 @@
       }
       ensureQuotaOverlay();
       if (!quotaOverlay || !quotaWidget) return;
-      const hasData = quotaWidget.render(currentQuota, lastNativeText);
-      if (!hasData) {
+      const renderKey = `${currentQuota.at || 0}|${currentQuota.plan || ''}|${currentQuota.groups.map(g => `${g.name}:${Math.round((g.left || 0) * 100)}`).join(',')}|${lastNativeText}`;
+      if (renderKey !== lastQuotaRenderKey) {
+        lastQuotaRenderKey = renderKey;
+        if (!quotaWidget.render(currentQuota, lastNativeText)) {
+          quotaOverlay.style.display = 'none';
+          lastQuotaPosKey = '';
+          return;
+        }
+      }
+      if (!cachedModeBtn?.isConnected) cachedModeBtn = findComposerModeButton(modelBtnRect);
+      if (!cachedModeBtn) {
         quotaOverlay.style.display = 'none';
         lastQuotaPosKey = '';
         return;
       }
-      const modeBtn = findComposerModeButton(modelBtnRect);
-      if (!modeBtn) {
+      const mr = cachedModeBtn.getBoundingClientRect();
+      if (mr.width <= 0 || mr.height <= 0) {
+        cachedModeBtn = null;
         quotaOverlay.style.display = 'none';
         lastQuotaPosKey = '';
         return;
       }
-      const mr = modeBtn.getBoundingClientRect();
       const qLeft = Math.round(mr.left - 32);
       const qTop = Math.max(0, Math.round(mr.top + (mr.height - 26) / 2));
       const sliderRight = overlay ? (parseFloat(overlay.style.left) || modelBtnRect.left) + (widget?.host?.offsetWidth || modelBtnRect.width) : modelBtnRect.right;
@@ -1708,20 +1720,6 @@
       } else if (quotaOverlay.style.display !== 'block') {
         quotaOverlay.style.display = 'block';
       }
-    }
-
-    function startTrackBurst(durationMs = 340) {
-      if (!alive) return;
-      const until = performance.now() + durationMs;
-      if (until > burstUntil) burstUntil = until;
-      if (burstRaf) return;
-      const step = (now) => {
-        burstRaf = 0;
-        if (!alive) return;
-        sync();
-        if (now < burstUntil) burstRaf = requestAnimationFrame(step);
-      };
-      burstRaf = requestAnimationFrame(step);
     }
 
     let pendingRawLabel = null;
@@ -2050,7 +2048,7 @@
         } catch {}
         resizeObserver?.disconnect();
         if (typeof ResizeObserver !== 'undefined') {
-          resizeObserver = new ResizeObserver(() => startTrackBurst(240));
+          resizeObserver = new ResizeObserver(() => scheduleSync());
           resizeObserver.observe(nativeBtn);
           const card = nativeBtn.closest?.('.surface-composer-card') || nativeBtn.closest?.('.surface-composer');
           if (card) resizeObserver.observe(card);
@@ -2058,7 +2056,6 @@
           if (sheetEl) resizeObserver.observe(sheetEl);
           const insetEl = nativeBtn.closest?.('.agy-inset-shell') || document.querySelector('.agy-inset-shell');
           if (insetEl) {
-            resizeObserver.observe(insetEl);
             for (const ch of insetEl.children || []) resizeObserver.observe(ch);
           }
         }
@@ -2134,23 +2131,28 @@
     }
 
     const onLayoutTransition = (e) => {
+      if (!/^(width|margin-left|transform|flex-basis)$/.test(e.propertyName || '')) return;
       const t = e.target;
-      if (t?.closest?.('.agy-inset-shell, [aria-label="Sidebar"], nav.bg-sidebar')) startTrackBurst(340);
+      if (!t || t.nodeType !== 1) return;
+      if (t.matches?.('[aria-label="Sidebar"], nav.bg-sidebar, [data-side-panel-body]') || t.parentNode?.classList?.contains?.('agy-inset-shell')) {
+        scheduleSync();
+        clearTimeout(transitionTimer);
+        transitionTimer = setTimeout(() => { transitionTimer = 0; scheduleSync(); }, 220);
+      }
     };
 
     function dispose() {
       alive = false;
       cancelAnimationFrame(syncRaf);
       syncRaf = 0;
-      cancelAnimationFrame(burstRaf);
-      burstRaf = 0;
+      clearTimeout(transitionTimer);
+      transitionTimer = 0;
       clearTimeout(mutTimer);
       mutTimer = 0;
       mutObserver?.disconnect();
       btnObserver?.disconnect();
       resizeObserver?.disconnect();
       window.removeEventListener('resize', scheduleSync);
-      document.removeEventListener('transitionrun', onLayoutTransition, true);
       document.removeEventListener('transitionend', onLayoutTransition, true);
       releaseNativeBtn();
       document.documentElement?.removeAttribute?.('data-aw-silent-menu');
@@ -2173,7 +2175,6 @@
       });
       mutObserver.observe(document.getElementById('root') || document.body, { childList: true, subtree: true });
       window.addEventListener('resize', scheduleSync);
-      document.addEventListener('transitionrun', onLayoutTransition, true);
       document.addEventListener('transitionend', onLayoutTransition, true);
       scheduleSync();
     }

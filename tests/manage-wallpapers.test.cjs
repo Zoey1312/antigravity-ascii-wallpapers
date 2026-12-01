@@ -1804,15 +1804,16 @@ async function runTrack2AsyncTests() {
     assert(sliderSource.includes('--slider-font') && sliderSource.includes('setFontFamily'), 'model-slider.js must inherit Antigravity default font via --slider-font');
     assert(sliderSource.includes('__agyAsciiReact'), 'model-slider.js must trigger background reaction on Ultra / max effort');
     assert(sliderSource.includes('createQuotaCircle') && sliderSource.includes('findComposerModeButton') && typeof fakeWin.__agyModelSlider.setQuota === 'function', 'model-slider.js must provide composer quota usage circle viewer');
-    assert(sliderSource.includes('.agy-inset-shell') && sliderSource.includes('startTrackBurst'), 'model-slider.js must track sidebar/panel layout shifts');
+    assert(sliderSource.includes('.agy-inset-shell') && sliderSource.includes('onLayoutTransition'), 'model-slider.js must track sidebar/panel layout shifts');
 
     // Background reaction hook must drive pulse + energy surge in drawAsciiScene
     assert.strictEqual(typeof uiSlider.window.__agyAsciiReact, 'function', 'ascii-wallpapers must expose window.__agyAsciiReact');
     assert.strictEqual(typeof uiSlider.window.__agyRefreshQuota, 'function', 'ascii-wallpapers must expose window.__agyRefreshQuota');
     assert(uiSlider.window.__agyActiveQuota && typeof uiSlider.window.__agyActiveQuota.enabled === 'boolean', 'ascii-wallpapers must publish window.__agyActiveQuota');
     uiSlider.window.__agyAsciiReact({ pulse: 1, surge: 1 });
+    uiSlider.flushRaf(150);
     const reactedDraw = uiSlider.drawCalls.at(-1);
-    assert(reactedDraw?.fx?.pulse === 1 && reactedDraw?.fx?.energy === 1, '__agyAsciiReact({ pulse: 1, surge: 1 }) must pass pulse=1 and energy=1 to drawAsciiScene');
+    assert(reactedDraw?.fx?.pulse > 0.9 && reactedDraw?.fx?.energy > 0.9, '__agyAsciiReact({ pulse: 1, surge: 1 }) must drive pulse and energy surge in drawAsciiScene');
 
     // Side panel body must have a fast frosted tint without expensive :has() or full-panel backdrop-filter
     const sliderCss = uiSlider.document.getElementById('agy-ascii-style').textContent;

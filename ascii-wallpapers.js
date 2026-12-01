@@ -675,7 +675,8 @@
     const p=Number(opts?.pulse)||0,s=Number(opts?.surge)||0;
     if(p>0)pulse=Math.max(pulse,Math.min(1,p));
     if(s>0)sliderSurge=Math.max(sliderSurge,Math.min(1,s));
-    render();schedule();
+    if(!raf)render();
+    schedule();
   }
   function pauseActivity(keepAlive){
     if(keepAlive)suspended=true;else alive=false;
