@@ -372,10 +372,10 @@ assert(
   'ascii-wallpapers.js must calculate topHeight from .agy-shell > .shrink-0 and pass it into calmBox'
 );
 
-// Test 13: Verify transparent window controls overlay color to prevent opaque cutout
+// Test 13: Verify themed window controls overlay color (opaque t.chrome on Windows to avoid black cutout, #00000000 elsewhere)
 assert(
-  /color:\s*['"]#00000000['"]/.test(asciiSource),
-  'ascii-wallpapers.js must set transparent titleBarOverlay color (#00000000) to blend with glass topbar'
+  /color:\s*isWin\s*\?\s*t\.chrome\s*:\s*['"]#00000000['"]/.test(asciiSource),
+  'ascii-wallpapers.js must set t.chrome on Windows (preventing black cutout) and #00000000 elsewhere for titleBarOverlay'
 );
 
 // Test 13b: quotaGroups merges Low/Medium/High variants, keeps the lowest fraction, and treats a missing fraction as 0
@@ -675,7 +675,7 @@ function createUiHarness(initialHidden = false, opts = {}) {
     setInterval: (cb, ms) => { const id = nextId++; intervals.push({ id, cb, ms }); return id; },
     clearInterval: id => { const i = intervals.findIndex(x => x.id === id); if (i >= 0) intervals.splice(i, 1); },
     performance: { now: () => 100 },
-    drawAsciiScene: (ctx, w, h, t, s, str, calm) => { drawCalls.push({ w, h, id: t.id, calm }); }
+    drawAsciiScene: (ctx, w, h, t, s, str, calm, fx) => { drawCalls.push({ w, h, id: t.id, calm, fx }); }
   };
   new Function(...Object.keys(sandbox), asciiSource)(...Object.values(sandbox));
   return {
@@ -915,7 +915,12 @@ async function runTrack2AsyncTests() {
     await flushMicro();
     const sr = ui.getHost().shadowRoot;
     assert.strictEqual(rpcCalls, 0, 'Non-ok token fetch must not send RPC requests with empty csrf header');
-    assert.strictEqual(sr.querySelector('.quota').hidden, false, 'Initial quota failure must surface visible offline pill instead of hiding .quota');
+    assert.strictEqual(sr.querySelector('.quota').hidden, true, 'First startup quota failure must retry silently without flashing Quota offline');
+    for (let attempt = 0; attempt < 3; attempt++) {
+      ui.flushTimers();
+      await flushMicro();
+    }
+    assert.strictEqual(sr.querySelector('.quota').hidden, false, 'Persistent quota failure after startup retries must surface visible offline pill');
 
     // Clicking offline .quota chip opens empty quota panel even when quota.length === 0
     sr.querySelector('.quota').dispatchEvent({ type: 'click' });
@@ -1004,7 +1009,7 @@ async function runTrack2AsyncTests() {
     ui.root.append(ui.shell);
     ui.triggerMut([ui.shell]);
     ui.flushTimers();
-    assert.strictEqual(ui.overlayCalls.at(-1)?.color, '#00000000', 'Active theme mount must set transparent titlebar overlay');
+    assert.strictEqual(ui.overlayCalls.at(-1)?.color, '#0a1724', 'Active theme mount on Windows must set themed chrome titlebar overlay color');
 
     const sr = ui.getHost().shadowRoot;
     sr.querySelector('.reset').dispatchEvent({ type: 'click' });
@@ -1025,7 +1030,7 @@ async function runTrack2AsyncTests() {
 
   {
     const uiNonFull = createUiHarness(false, { initialPrefs: JSON.stringify({ theme: 'clouds', recolor: false }) });
-    assert.deepStrictEqual(uiNonFull.overlayCalls.at(-1), { color: '#00000000', symbolColor: '#203645' }, '!full glass header must request transparent titlebar overlay');
+    assert.deepStrictEqual(uiNonFull.overlayCalls.at(-1), { color: '#b7e1f3', symbolColor: '#203645' }, '!full glass header on Windows must request themed chrome titlebar overlay');
     const cssNonFull = uiNonFull.document.getElementById('agy-ascii-style').textContent;
     assert(!cssNonFull.includes('#fff!important'), '!full action hover must use theme fg instead of hardcoded #fff');
     assert(!cssNonFull.includes('rgba(255,255,255,0.07)!important'), '!full sidebar hover must derive tint from t.fg');
@@ -1781,15 +1786,50 @@ async function runTrack2AsyncTests() {
     assert(installPs1.includes('model-slider.js'), 'install.ps1 must download model-slider.js');
     assert(manageCjs.includes('model-slider.js'), 'manage-wallpapers.cjs must bundle model-slider.js into dist/preload.js');
 
-    const uiSlider = createUiHarness(false, { initialPrefs: JSON.stringify({ theme: 'boats', modelSlider: true }) });
+    const uiSlider = createUiHarness(false, { initialPrefs: JSON.stringify({ theme: 'stainedglass', modelSlider: true }) });
     const sr = uiSlider.getHost().shadowRoot;
     const sliderToggle = sr.querySelector('.model-slider-pref');
     assert(sliderToggle && sliderToggle.checked === true, 'Adjust panel must expose Model slider checkbox checked by default');
+    assert.strictEqual(uiSlider.window.__agyActiveTheme?.id, 'stainedglass', 'ascii-wallpapers must publish active theme palette for model-slider');
+    assert.strictEqual(uiSlider.window.__agyActiveTheme?.accent, '#f0b02a', 'Active theme palette must include theme accent color');
+
+    // Unchecking Theme app (recolor: false) must switch slider theme to host palette
+    const recolorToggle = sr.querySelector('.recolor');
+    recolorToggle.checked = false;
+    recolorToggle.dispatchEvent({ type: 'change' });
+    assert.strictEqual(uiSlider.window.__agyActiveTheme?.id, undefined, 'Disabling Theme app must switch slider theme to host palette');
+    assert(uiSlider.window.__agyActiveTheme?.panel && uiSlider.window.__agyActiveTheme?.accent, 'Host fallback palette must still provide panel and accent colors');
+
+    assert(sliderSource.includes('setThemePalette') && sliderSource.includes('window.__agyActiveTheme'), 'model-slider.js must apply full theme palettes and read initial __agyActiveTheme');
+    assert(sliderSource.includes('--slider-font') && sliderSource.includes('setFontFamily'), 'model-slider.js must inherit Antigravity default font via --slider-font');
+    assert(sliderSource.includes('__agyAsciiReact'), 'model-slider.js must trigger background reaction on Ultra / max effort');
+    assert(sliderSource.includes('createQuotaCircle') && sliderSource.includes('findComposerModeButton') && typeof fakeWin.__agyModelSlider.setQuota === 'function', 'model-slider.js must provide composer quota usage circle viewer');
+    assert(sliderSource.includes('.agy-inset-shell') && sliderSource.includes('startTrackBurst'), 'model-slider.js must track sidebar/panel layout shifts');
+
+    // Background reaction hook must drive pulse + energy surge in drawAsciiScene
+    assert.strictEqual(typeof uiSlider.window.__agyAsciiReact, 'function', 'ascii-wallpapers must expose window.__agyAsciiReact');
+    assert.strictEqual(typeof uiSlider.window.__agyRefreshQuota, 'function', 'ascii-wallpapers must expose window.__agyRefreshQuota');
+    assert(uiSlider.window.__agyActiveQuota && typeof uiSlider.window.__agyActiveQuota.enabled === 'boolean', 'ascii-wallpapers must publish window.__agyActiveQuota');
+    uiSlider.window.__agyAsciiReact({ pulse: 1, surge: 1 });
+    const reactedDraw = uiSlider.drawCalls.at(-1);
+    assert(reactedDraw?.fx?.pulse === 1 && reactedDraw?.fx?.energy === 1, '__agyAsciiReact({ pulse: 1, surge: 1 }) must pass pulse=1 and energy=1 to drawAsciiScene');
+
+    // Side panel body must have a fast frosted tint without expensive :has() or full-panel backdrop-filter
+    const sliderCss = uiSlider.document.getElementById('agy-ascii-style').textContent;
+    assert(
+      /\[data-side-panel-body\]\{[^}]*background-color:\s*color-mix\(/.test(sliderCss) && !sliderCss.includes(':has(> [data-side-panel-body])'),
+      'Side panel body must have a frosted tint without expensive :has() selectors'
+    );
+
     sliderToggle.checked = false;
     sliderToggle.dispatchEvent({ type: 'change' });
     await flushMicro();
     assert.strictEqual(JSON.parse(uiSlider.store['asciiWallpaperPreferences.v1']).modelSlider, false, 'Unchecking Model slider must persist modelSlider: false');
     uiSlider.window.__agyAsciiDispose();
+    assert.strictEqual(uiSlider.window.__agyActiveTheme, undefined, 'dispose() must clear window.__agyActiveTheme');
+    assert.strictEqual(uiSlider.window.__agyActiveQuota, undefined, 'dispose() must clear window.__agyActiveQuota');
+    assert.strictEqual(uiSlider.window.__agyRefreshQuota, undefined, 'dispose() must clear window.__agyRefreshQuota');
+    assert.strictEqual(uiSlider.window.__agyAsciiReact, undefined, 'dispose() must clear window.__agyAsciiReact');
   }
 
   console.log('Tests passed.');

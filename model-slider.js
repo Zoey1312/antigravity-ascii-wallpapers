@@ -99,9 +99,13 @@
           --pill-bg-hover: rgba(232, 233, 235, 0.98);
           --pill-border: rgba(26, 29, 33, 0.08);
           --card: #FFFFFF;
+          --popover-border: rgba(26, 29, 33, 0.08);
           --card-shadow: 0 0 0 0.5px rgba(26, 29, 33, 0.06), 0 2px 6px rgba(26, 29, 33, 0.08), 0 12px 32px rgba(26, 29, 33, 0.16);
           --row-hover: #F3F4F6;
           --hairline: #ECECEE;
+          --knob-bg: #FFFFFF;
+          --ultra-grad: linear-gradient(90deg, #2E61D4 0%, #A57BFD 65%, #8B73F3 100%);
+          --ultra-warn-grad: linear-gradient(90deg, #7C3AED, #9333EA);
           --r-card: 16px;
           --r-row: 10px;
           --ease-out: cubic-bezier(0.32, 0.72, 0, 1);
@@ -111,13 +115,15 @@
             1.012 56.9%, 1.003 65.7%, 0.999 76%, 1);
           display: inline-block;
           position: relative;
-          font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+          color-scheme: light;
+          font-family: var(--slider-font, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif);
           -webkit-font-smoothing: antialiased;
           font-variant-numeric: tabular-nums;
           user-select: none;
           -webkit-user-select: none;
         }
         :host([data-theme-mode="dark"]) {
+          color-scheme: dark;
           --ultra-text: #C4B5FD;
           --ink: #F3F4F6;
           --ink-2: #A1A6B2;
@@ -127,9 +133,12 @@
           --pill-bg-hover: rgba(46, 51, 64, 0.95);
           --pill-border: rgba(255, 255, 255, 0.12);
           --card: #1C2029;
+          --popover-border: rgba(255, 255, 255, 0.12);
           --card-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 4px 12px rgba(0, 0, 0, 0.35), 0 16px 36px rgba(0, 0, 0, 0.45);
           --row-hover: rgba(255, 255, 255, 0.07);
           --hairline: rgba(255, 255, 255, 0.09);
+          --knob-bg: #F8F9FA;
+          --ultra-warn-grad: linear-gradient(90deg, #A78BFA, #C084FC);
         }
         * { box-sizing: border-box; }
         button {
@@ -152,25 +161,22 @@
         }
 
         .pill {
-          min-width: 150px;
+          min-width: 0;
           max-width: 260px;
           height: 28px;
-          border-radius: 999px;
-          background: var(--pill-bg);
-          border: 1px solid var(--pill-border);
-          backdrop-filter: blur(12px);
-          -webkit-backdrop-filter: blur(12px);
+          border-radius: 8px;
+          background: transparent;
+          border: 1px solid transparent;
           display: inline-flex;
           align-items: center;
-          justify-content: center;
+          justify-content: flex-start;
           position: relative;
-          padding: 0 28px 0 11px;
+          padding: 0 24px 0 8px;
           transition: background-color 140ms var(--ease-out), scale 140ms var(--ease-out);
         }
-        .pill:hover { background: var(--pill-bg-hover); }
+        .pill:hover, .pill[aria-expanded="true"] { background: var(--row-hover); }
         .pill:active { scale: 0.98; }
         .pill:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-        .pill .bolt { color: var(--ink); margin-right: 5px; flex: none; }
         .pill .label {
           font-size: 12.5px;
           font-weight: 600;
@@ -205,6 +211,9 @@
           left: 0;
           width: 256px;
           background: var(--card);
+          border: 1px solid var(--popover-border);
+          backdrop-filter: blur(20px);
+          -webkit-backdrop-filter: blur(20px);
           border-radius: var(--r-card);
           box-shadow: var(--card-shadow);
           transform-origin: 20% calc(100% + 16px);
@@ -289,7 +298,8 @@
 
         .view-models { padding: 10px 8px 8px; }
         .models-hdr { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 6px; }
-        .models-list { max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; scrollbar-width: thin; }
+        .models-list { max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; scrollbar-width: none; -ms-overflow-style: none; }
+        .models-list::-webkit-scrollbar { display: none; }
         .model-opt {
           width: 100%;
           min-height: 34px;
@@ -347,15 +357,10 @@
           font-size: 13px;
           font-weight: 600;
           letter-spacing: -0.01em;
-          background: linear-gradient(90deg, #7C3AED, #9333EA);
+          background: var(--ultra-warn-grad);
           -webkit-background-clip: text;
           background-clip: text;
           color: transparent;
-        }
-        :host([data-theme-mode="dark"]) .hdr-warning span {
-          background: linear-gradient(90deg, #A78BFA, #C084FC);
-          -webkit-background-clip: text;
-          background-clip: text;
         }
 
         .slider { position: relative; height: 38px; touch-action: none; cursor: grab; outline: none; }
@@ -400,7 +405,7 @@
           content: "";
           position: absolute;
           inset: 0;
-          background: linear-gradient(90deg, #2E61D4 0%, #A57BFD 65%, #8B73F3 100%);
+          background: var(--ultra-grad);
           opacity: 0;
           transition: opacity 300ms var(--ease-out);
         }
@@ -413,7 +418,7 @@
           width: 34px;
           height: 34px;
           border-radius: 999px;
-          background: #fff;
+          background: var(--knob-bg);
           translate: -50% -50%;
           left: 50%;
           box-shadow:
@@ -446,9 +451,6 @@
       </style>
 
       <button class="pill" type="button" aria-haspopup="dialog" aria-expanded="false">
-        <svg class="bolt" width="12" height="12" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-          <path d="M11.983 1.907a.75.75 0 0 0-1.292-.657l-8.5 9.5A.75.75 0 0 0 2.75 12h6.572l-1.305 6.093a.75.75 0 0 0 1.292.657l8.5-9.5A.75.75 0 0 0 17.25 8h-6.572l1.305-6.093Z"/>
-        </svg>
         <span class="label"><span class="model-name">Gemini</span><span class="tier">Medium</span></span>
         <svg class="chev" width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true">
           <path d="M2.5 4.25 6 7.75l3.5-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
@@ -589,6 +591,7 @@
       let closeTimer = 0;
       let snapTimer = 0;
       let trackObserver = null;
+      let activeAccent = '';
       const reducedMotion = typeof matchMedia === 'function'
         ? matchMedia('(prefers-reduced-motion: reduce)')
         : { matches: false };
@@ -726,7 +729,10 @@
         renderState();
         if (changed) emitChange();
         const m = maxIndex();
-        if (changed && m > 0 && i === m && !snap) fireConfetti();
+        if (changed && m > 0 && i === m) {
+          window.__agyAsciiReact?.({ pulse: 1, surge: 1 });
+          if (!snap) fireConfetti();
+        }
       }
 
       function dragTo(e) {
@@ -742,7 +748,10 @@
         if (nearest !== index) {
           index = nearest;
           renderState({ position: false });
-          emitChange();
+          if (m > 0) {
+            if (nearest === m) window.__agyAsciiReact?.({ pulse: 0.95, surge: 1 });
+            else window.__agyAsciiReact?.({ surge: 0.2 + 0.35 * pos });
+          }
         }
       }
 
@@ -794,6 +803,7 @@
         const now = performance.now();
         if (now - lastBurst < 350) return;
         lastBurst = now;
+        window.__agyAsciiReact?.({ pulse: 1, surge: 1 });
 
         const MX = 32, MY = 40;
         const sw = $slider.offsetWidth, sh = $slider.offsetHeight;
@@ -810,7 +820,9 @@
 
         const cx = (parseFloat(getComputedStyle($knob).left) || sw / 2) + MX;
         const cy = sh / 2 + MY;
-        const COLORS = ['#C9B0F0', '#BFA5F2', '#D4C3F7', '#B79EF5'];
+        const COLORS = activeAccent
+          ? [activeAccent, '#C9B0F0', '#BFA5F2', '#D4C3F7']
+          : ['#C9B0F0', '#BFA5F2', '#D4C3F7', '#B79EF5'];
         const R = 17, N = 14;
         for (let i = 0; i < N; i++) {
           const ang = (i / N) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
@@ -1056,8 +1068,59 @@
         else renderModelsList();
       }
 
+      const THEME_VARS = [
+        '--blue', '--ink', '--ink-2', '--ink-3', '--track',
+        '--pill-bg', '--pill-bg-hover', '--pill-border',
+        '--card', '--popover-border', '--card-shadow',
+        '--row-hover', '--hairline', '--knob-bg',
+        '--ultra-text', '--ultra-grad', '--ultra-warn-grad'
+      ];
+
+      function setThemePalette(theme) {
+        const isObj = theme && typeof theme === 'object';
+        const light = isObj ? Boolean(theme.light) : theme !== 'dark';
+        host.setAttribute('data-theme-mode', light ? 'light' : 'dark');
+        if (isObj && theme.panel && theme.card && theme.fg && theme.muted && theme.border && theme.accent) {
+          activeAccent = theme.accent;
+          const vars = {
+            '--blue': theme.accent,
+            '--ink': theme.fg,
+            '--ink-2': theme.muted,
+            '--ink-3': `color-mix(in srgb, ${theme.muted} 58%, transparent)`,
+            '--track': `color-mix(in srgb, ${theme.fg} ${light ? '10%' : '14%'}, ${theme.card})`,
+            '--pill-bg': `color-mix(in srgb, ${theme.panel} ${light ? '80%' : '76%'}, transparent)`,
+            '--pill-bg-hover': `color-mix(in srgb, ${theme.fg} ${light ? '8%' : '11%'}, ${theme.card})`,
+            '--pill-border': `color-mix(in srgb, ${theme.border} 65%, transparent)`,
+            '--card': `color-mix(in srgb, ${theme.panel} 94%, transparent)`,
+            '--popover-border': `color-mix(in srgb, ${theme.border} 55%, transparent)`,
+            '--card-shadow': light
+              ? '0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.10), 0 12px 32px rgba(0, 0, 0, 0.14)'
+              : '0 4px 14px rgba(0, 0, 0, 0.4), 0 16px 36px rgba(0, 0, 0, 0.5)',
+            '--row-hover': `color-mix(in srgb, ${theme.fg} ${light ? '7%' : '9%'}, transparent)`,
+            '--hairline': `color-mix(in srgb, ${theme.border} 48%, transparent)`,
+            '--knob-bg': light ? '#ffffff' : `color-mix(in srgb, #ffffff 90%, ${theme.fg})`,
+            '--ultra-text': light
+              ? `color-mix(in srgb, ${theme.accent} 35%, #7C3AED)`
+              : `color-mix(in srgb, ${theme.accent} 40%, #C4B5FD)`,
+            '--ultra-grad': `linear-gradient(90deg, ${theme.accent} 0%, color-mix(in srgb, ${theme.accent} 35%, #A57BFD) 58%, #8B73F3 100%)`,
+            '--ultra-warn-grad': light
+              ? `linear-gradient(90deg, ${theme.accent}, #7C3AED)`
+              : `linear-gradient(90deg, ${theme.accent}, #C084FC)`
+          };
+          for (const [k, v] of Object.entries(vars)) host.style.setProperty(k, v);
+        } else {
+          activeAccent = '';
+          for (const k of THEME_VARS) host.style.removeProperty(k);
+        }
+      }
+
       function setThemeMode(mode) {
-        host.setAttribute('data-theme-mode', mode === 'dark' ? 'dark' : 'light');
+        setThemePalette(mode);
+      }
+
+      function setFontFamily(fontFamily) {
+        if (fontFamily) host.style.setProperty('--slider-font', fontFamily);
+        else host.style.removeProperty('--slider-font');
       }
 
       function destroy() {
@@ -1099,6 +1162,7 @@
       $slider.addEventListener('pointerenter', () => { hoveringSlider = true; syncHeader(); });
       $slider.addEventListener('pointerleave', () => { hoveringSlider = false; syncHeader(); });
 
+      let dragStartIndex = 1;
       $slider.addEventListener('pointerdown', (e) => {
         if (activePointer !== null || maxIndex() === 0) return;
         activePointer = e.pointerId;
@@ -1106,6 +1170,7 @@
         $slider.focus({ preventScroll: true });
         try { $slider.setPointerCapture(e.pointerId); } catch {}
         dragging = true;
+        dragStartIndex = index;
         burstFiredThisGesture = false;
         dragGeom = { rect: $track.getBoundingClientRect(), ...metrics() };
         $slider.classList.add('is-dragging');
@@ -1131,7 +1196,9 @@
         if (celebrate && farFromStop) {
           snapSettleCb = () => { if (index === maxIndex()) fireConfetti(); };
         }
+        const changedFromStart = target !== dragStartIndex;
         commit(target, { snap: true });
+        if (changedFromStart && target === index) emitChange();
         if (celebrate && !farFromStop) fireConfetti();
       };
       $slider.addEventListener('pointerup', release);
@@ -1168,22 +1235,318 @@
         trackObserver.observe($track);
       }
 
-      return { host, shadow, setCatalog, syncActiveLabel, setThemeMode, close, destroy };
+      return { host, shadow, setCatalog, syncActiveLabel, setThemeMode, setThemePalette, setFontFamily, close, destroy };
+    }
+
+    /* ======================= Composer Quota Circle Viewer ======================= */
+
+    function createQuotaCircle() {
+      const host = document.createElement('div');
+      host.id = 'agy-composer-quota-widget';
+      const shadow = host.attachShadow({ mode: 'open' });
+      shadow.innerHTML = `
+      <style>
+        :host {
+          all: initial;
+          --blue: #0371DD;
+          --ink: #1A1D21;
+          --ink-2: #757982;
+          --track: rgba(26, 29, 33, 0.14);
+          --pill-bg: rgba(241, 242, 243, 0.88);
+          --pill-bg-hover: rgba(232, 233, 235, 0.98);
+          --pill-border: rgba(26, 29, 33, 0.10);
+          --card: rgba(255, 255, 255, 0.94);
+          --popover-border: rgba(26, 29, 33, 0.10);
+          --card-shadow: 0 4px 14px rgba(0, 0, 0, 0.14), 0 12px 30px rgba(0, 0, 0, 0.16);
+          --row-hover: rgba(26, 29, 33, 0.06);
+          --hairline: rgba(26, 29, 33, 0.08);
+          display: inline-block;
+          position: relative;
+          color-scheme: light;
+          font-family: var(--slider-font, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif);
+          -webkit-font-smoothing: antialiased;
+          font-variant-numeric: tabular-nums;
+          user-select: none;
+          -webkit-user-select: none;
+        }
+        :host([data-theme-mode="dark"]) {
+          color-scheme: dark;
+          --ink: #F3F4F6;
+          --ink-2: #A1A6B2;
+          --track: rgba(255, 255, 255, 0.16);
+          --pill-bg: rgba(34, 38, 48, 0.82);
+          --pill-bg-hover: rgba(46, 51, 64, 0.95);
+          --pill-border: rgba(255, 255, 255, 0.12);
+          --card: rgba(28, 32, 41, 0.95);
+          --popover-border: rgba(255, 255, 255, 0.12);
+          --card-shadow: 0 6px 18px rgba(0, 0, 0, 0.42), 0 16px 36px rgba(0, 0, 0, 0.5);
+          --row-hover: rgba(255, 255, 255, 0.08);
+          --hairline: rgba(255, 255, 255, 0.10);
+        }
+        * { box-sizing: border-box; }
+        button { font: inherit; border: 0; background: none; padding: 0; cursor: pointer; color: inherit; }
+        [data-health="ok"] { --ring-c: var(--blue); }
+        [data-health="warn"] { --ring-c: #f0a83a; }
+        [data-health="low"] { --ring-c: #ff5f5f; }
+        .ring-btn {
+          width: 26px;
+          height: 26px;
+          border-radius: 999px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          position: relative;
+          background: var(--pill-bg);
+          border: 1px solid var(--pill-border);
+          transition: background-color 140ms ease, scale 140ms ease;
+        }
+        .ring-btn:hover { background: var(--pill-bg-hover); }
+        .ring-btn:active { scale: 0.95; }
+        .ring-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+        .ring-svg { width: 22px; height: 22px; transform: rotate(-90deg); display: block; }
+        .ring-track { fill: none; stroke: var(--track); stroke-width: 2.2; }
+        .ring-arc { fill: none; stroke: var(--ring-c, var(--blue)); stroke-width: 2.2; stroke-linecap: round; transition: stroke-dashoffset 260ms ease, stroke 200ms ease; }
+        .ring-pct {
+          position: absolute;
+          inset: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 7.5px;
+          font-weight: 700;
+          letter-spacing: -0.03em;
+          color: var(--ink);
+          pointer-events: none;
+        }
+        .q-pop {
+          position: absolute;
+          bottom: calc(100% + 8px);
+          right: 0;
+          width: 252px;
+          padding: 10px 12px 11px;
+          border-radius: 14px;
+          background: var(--card);
+          border: 1px solid var(--popover-border);
+          backdrop-filter: blur(20px);
+          -webkit-backdrop-filter: blur(20px);
+          box-shadow: var(--card-shadow);
+          color: var(--ink);
+          display: none;
+          z-index: 10;
+        }
+        .q-pop.is-open { display: block; }
+        .q-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 12px; }
+        .q-head strong { font-weight: 600; flex: 1; }
+        .q-plan { font-size: 10.5px; color: var(--ink-2); }
+        .q-refresh {
+          width: 22px; height: 22px; border-radius: 6px;
+          display: inline-flex; align-items: center; justify-content: center;
+          color: var(--ink-2); font-size: 13px;
+        }
+        .q-refresh:hover { background: var(--row-hover); color: var(--ink); }
+        .q-list { display: flex; flex-direction: column; gap: 8px; }
+        .q-group { display: flex; flex-direction: column; gap: 4px; }
+        .q-gtitle { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 600; }
+        .q-bucket { display: grid; grid-template-columns: 52px 1fr 30px; align-items: center; gap: 7px; font-size: 10.5px; color: var(--ink-2); }
+        .q-bar { height: 5px; border-radius: 999px; background: var(--track); overflow: hidden; }
+        .q-fill { display: block; height: 100%; border-radius: inherit; background: var(--ring-c, var(--blue)); }
+        .q-val { text-align: right; color: var(--ink); font-weight: 500; }
+        .q-reset { font-size: 10px; color: var(--ink-2); margin-top: -1px; }
+      </style>
+      <button class="ring-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Model quota usage">
+        <svg class="ring-svg" viewBox="0 0 24 24" aria-hidden="true">
+          <circle class="ring-track" cx="12" cy="12" r="9.5"/>
+          <circle class="ring-arc" cx="12" cy="12" r="9.5" stroke-dasharray="59.69" stroke-dashoffset="0"/>
+        </svg>
+        <span class="ring-pct">--</span>
+      </button>
+      <div class="q-pop" role="dialog" aria-label="Model quota usage">
+        <div class="q-head">
+          <strong>Model quota</strong>
+          <span class="q-plan"></span>
+          <button class="q-refresh" type="button" title="Refresh quota" aria-label="Refresh quota">↻</button>
+        </div>
+        <div class="q-list"></div>
+      </div>
+      `;
+
+      const $ = (s) => shadow.querySelector(s);
+      const $btn = $('.ring-btn');
+      const $arc = $('.ring-arc');
+      const $pct = $('.ring-pct');
+      const $pop = $('.q-pop');
+      const $plan = $('.q-plan');
+      const $list = $('.q-list');
+      const $refresh = $('.q-refresh');
+      const CIRC = 2 * Math.PI * 9.5;
+      let open = false;
+      let data = null;
+
+      const healthOf = (f) => (f < 0.2 ? 'low' : f < 0.5 ? 'warn' : 'ok');
+      const until = (ms) => {
+        const m = Math.max(0, Math.round((ms - Date.now()) / 60000));
+        const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
+        return d ? `${d}d ${h}h` : h ? `${h}h ${m % 60}m` : `${m}m`;
+      };
+
+      const onDocDown = (e) => {
+        if (!e.composedPath().includes(host)) setOpen(false);
+      };
+      function setOpen(next) {
+        if (open === next) return;
+        open = next;
+        $btn.setAttribute('aria-expanded', String(open));
+        $pop.classList.toggle('is-open', open);
+        if (open) {
+          document.addEventListener('pointerdown', onDocDown, true);
+          window.__agyRefreshQuota?.();
+        } else {
+          document.removeEventListener('pointerdown', onDocDown, true);
+        }
+      }
+
+      $btn.addEventListener('click', () => setOpen(!open));
+      $refresh.addEventListener('click', () => window.__agyRefreshQuota?.());
+      host.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false); $btn.focus(); }
+      });
+
+      function pickGroup(groups, activeModelText) {
+        if (!groups?.length) return null;
+        const m = String(activeModelText || '').toLowerCase();
+        if (m) {
+          const hit = groups.find(g => {
+            const gn = String(g.name || '').toLowerCase();
+            if (m.includes('gemini') && gn.includes('gemini')) return true;
+            if ((m.includes('claude') || m.includes('opus') || m.includes('sonnet') || m.includes('haiku')) && gn.includes('claude')) return true;
+            if ((m.includes('gpt') || m.includes('o1') || m.includes('o3') || m.includes('o4')) && gn.includes('gpt')) return true;
+            return false;
+          });
+          if (hit) return hit;
+        }
+        return groups.reduce((a, g) => (!a || g.left < a.left ? g : a), null);
+      }
+
+      function render(quotaPayload, activeModelText) {
+        data = quotaPayload;
+        const groups = Array.isArray(quotaPayload?.groups) ? quotaPayload.groups : [];
+        const focus = pickGroup(groups, activeModelText);
+        if (!focus) return false;
+        const left = Math.min(1, Math.max(0, Number(focus.left) || 0));
+        const pct = Math.round(left * 100);
+        $btn.setAttribute('data-health', healthOf(left));
+        $arc.setAttribute('stroke-dasharray', CIRC.toFixed(2));
+        $arc.setAttribute('stroke-dashoffset', (CIRC * (1 - left)).toFixed(2));
+        $pct.textContent = String(pct);
+        $btn.title = groups.map(g => `${g.name.replace(/\s+models?$/i, '').replace(/\s+and\s+/i, '/')}: ${Math.round((Number(g.left) || 0) * 100)}%`).join(' · ');
+        $btn.setAttribute('aria-label', `Model quota: ${focus.name} ${pct}% remaining`);
+        $plan.textContent = quotaPayload?.plan || '';
+
+        $list.replaceChildren(...groups.map(g => {
+          const wrap = document.createElement('div');
+          wrap.className = 'q-group';
+          const title = document.createElement('div');
+          title.className = 'q-gtitle';
+          const leftLabel = document.createElement('span');
+          leftLabel.textContent = g.name;
+          const rightPct = document.createElement('span');
+          rightPct.textContent = Math.round((Number(g.left) || 0) * 100) + '%';
+          title.append(leftLabel, rightPct);
+          wrap.append(title);
+          for (const b of g.buckets || []) {
+            const bl = Math.min(1, Math.max(0, Number(b.left) || 0));
+            const row = document.createElement('div');
+            row.className = 'q-bucket';
+            row.setAttribute('data-health', healthOf(bl));
+            const lbl = document.createElement('span');
+            lbl.textContent = b.label || 'Limit';
+            const bar = document.createElement('span');
+            bar.className = 'q-bar';
+            const fill = document.createElement('span');
+            fill.className = 'q-fill';
+            fill.style.width = (bl * 100) + '%';
+            bar.append(fill);
+            const val = document.createElement('span');
+            val.className = 'q-val';
+            val.textContent = Math.round(bl * 100) + '%';
+            row.append(lbl, bar, val);
+            wrap.append(row);
+            if (b.reset && bl < 1) {
+              const rs = document.createElement('div');
+              rs.className = 'q-reset';
+              rs.textContent = `Resets in ${until(b.reset)}`;
+              wrap.append(rs);
+            }
+          }
+          return wrap;
+        }));
+        return true;
+      }
+
+      const VARS = ['--blue', '--ink', '--ink-2', '--track', '--pill-bg', '--pill-bg-hover', '--pill-border', '--card', '--popover-border', '--card-shadow', '--row-hover', '--hairline'];
+      function setThemePalette(theme) {
+        const isObj = theme && typeof theme === 'object';
+        const light = isObj ? Boolean(theme.light) : theme !== 'dark';
+        host.setAttribute('data-theme-mode', light ? 'light' : 'dark');
+        if (isObj && theme.panel && theme.card && theme.fg && theme.muted && theme.border && theme.accent) {
+          const vars = {
+            '--blue': theme.accent,
+            '--ink': theme.fg,
+            '--ink-2': theme.muted,
+            '--track': `color-mix(in srgb, ${theme.fg} ${light ? '14%' : '18%'}, transparent)`,
+            '--pill-bg': `color-mix(in srgb, ${theme.panel} ${light ? '80%' : '76%'}, transparent)`,
+            '--pill-bg-hover': `color-mix(in srgb, ${theme.fg} ${light ? '8%' : '11%'}, ${theme.card})`,
+            '--pill-border': `color-mix(in srgb, ${theme.border} 65%, transparent)`,
+            '--card': `color-mix(in srgb, ${theme.panel} 94%, transparent)`,
+            '--popover-border': `color-mix(in srgb, ${theme.border} 55%, transparent)`,
+            '--card-shadow': light
+              ? '0 4px 12px rgba(0, 0, 0, 0.12), 0 12px 30px rgba(0, 0, 0, 0.14)'
+              : '0 6px 18px rgba(0, 0, 0, 0.42), 0 16px 36px rgba(0, 0, 0, 0.5)',
+            '--row-hover': `color-mix(in srgb, ${theme.fg} ${light ? '7%' : '9%'}, transparent)`,
+            '--hairline': `color-mix(in srgb, ${theme.border} 48%, transparent)`
+          };
+          for (const [k, v] of Object.entries(vars)) host.style.setProperty(k, v);
+        } else {
+          for (const k of VARS) host.style.removeProperty(k);
+        }
+      }
+
+      function setFontFamily(ff) {
+        if (ff) host.style.setProperty('--slider-font', ff);
+        else host.style.removeProperty('--slider-font');
+      }
+
+      function destroy() {
+        document.removeEventListener('pointerdown', onDocDown, true);
+        host.remove();
+      }
+
+      return { host, shadow, render, setThemePalette, setFontFamily, close: () => setOpen(false), destroy };
     }
 
     /* ======================= Antigravity Composer Bridge ======================= */
 
     let enabled = true;
     let themeLight = true;
+    let currentTheme = null;
+    let currentQuota = null;
     let nativeBtn = null;
     let overlay = null;
     let widget = null;
+    let quotaOverlay = null;
+    let quotaWidget = null;
     let bridgeStyle = null;
     let knownConfigs = [];
     let syncRaf = 0;
+    let burstRaf = 0;
+    let burstUntil = 0;
+    let mutTimer = 0;
     let mutObserver = null;
+    let btnObserver = null;
     let resizeObserver = null;
     let lastNativeText = '';
+    let lastPosKey = '';
+    let lastQuotaPosKey = '';
     let alive = true;
 
     function ensureBridgeStyle() {
@@ -1195,12 +1558,16 @@
         html[data-aw-silent-menu] [role="menu"],
         html[data-aw-silent-menu] [role="listbox"],
         html[data-aw-silent-menu] [data-radix-menu-content],
-        html[data-aw-silent-menu] [data-radix-popper-content-wrapper]{opacity:0!important;pointer-events:none!important;transition:none!important;animation:none!important}
+        html[data-aw-silent-menu] [data-radix-popper-content-wrapper],
+        html[data-aw-silent-menu] [data-floating-ui-portal]{opacity:0!important;transition:none!important;animation:none!important}
       `;
       document.head?.append(bridgeStyle);
     }
 
     function releaseNativeBtn() {
+      btnObserver?.disconnect();
+      btnObserver = null;
+      lastPosKey = '';
       if (nativeBtn) {
         nativeBtn.removeAttribute('data-aw-native-model-btn');
         nativeBtn = null;
@@ -1251,39 +1618,185 @@
         onOpenNative: () => { widget.close(); openNativeMenuVisible(); },
         onChange: (detail) => { if (detail?.rawLabel) applyNativeSelection(detail.rawLabel); }
       });
-      widget.setThemeMode(themeLight ? 'light' : 'dark');
+      widget.setThemePalette(currentTheme || { light: themeLight });
+      try {
+        const ff = getComputedStyle(document.body).fontFamily;
+        if (ff) widget.setFontFamily(ff);
+      } catch {}
       if (knownConfigs.length) widget.setCatalog(groupModelConfigs(knownConfigs), lastNativeText);
       overlay.append(widget.host);
       document.body?.append(overlay);
     }
 
-    function triggerNativeClick(btn) {
+    function ensureQuotaOverlay() {
+      if (quotaOverlay?.isConnected && quotaWidget?.host?.isConnected) return;
+      quotaOverlay = document.createElement('div');
+      quotaOverlay.id = 'agy-composer-quota-host';
+      Object.assign(quotaOverlay.style, {
+        position: 'fixed',
+        left: '0',
+        top: '0',
+        zIndex: '2147482989',
+        pointerEvents: 'auto',
+        display: 'none'
+      });
+      quotaWidget = createQuotaCircle();
+      quotaWidget.setThemePalette(currentTheme || { light: themeLight });
       try {
-        btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse' }));
-        btn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
-        btn.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse' }));
-        btn.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0 }));
+        const ff = getComputedStyle(document.body).fontFamily;
+        if (ff) quotaWidget.setFontFamily(ff);
       } catch {}
-      btn.click?.();
+      quotaOverlay.append(quotaWidget.host);
+      document.body?.append(quotaOverlay);
+    }
+
+    function findComposerModeButton(modelBtnRect) {
+      const card = nativeBtn?.closest?.('.surface-composer-card') || nativeBtn?.closest?.('.surface-composer');
+      if (!card) return null;
+      const cardRect = card.getBoundingClientRect();
+      const midX = cardRect.left + cardRect.width * 0.45;
+      const MODE_RE = /\b(turbo|auto|fast|planning|review|manual|agent|chat|ask)\b/i;
+      let fallback = null;
+      for (const el of card.querySelectorAll('button, [role="button"]')) {
+        if (el === nativeBtn || el.closest?.('#agy-model-slider-host, #agy-composer-quota-host')) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width < 16 || r.height < 14 || r.height > 44) continue;
+        if (r.left <= modelBtnRect.right + 12) continue;
+        if (Math.abs((r.top + r.height / 2) - (modelBtnRect.top + modelBtnRect.height / 2)) > 16) continue;
+        const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+        if (txt && txt.length <= 24 && MODE_RE.test(txt)) return el;
+        if (r.left > midX && (!fallback || r.left < fallback.r.left)) fallback = { el, r };
+      }
+      return fallback?.el || null;
+    }
+
+    function syncQuotaCircle(modelBtnRect) {
+      if (!currentQuota?.enabled || !currentQuota?.groups?.length) {
+        if (quotaOverlay) quotaOverlay.style.display = 'none';
+        lastQuotaPosKey = '';
+        return;
+      }
+      ensureQuotaOverlay();
+      if (!quotaOverlay || !quotaWidget) return;
+      const hasData = quotaWidget.render(currentQuota, lastNativeText);
+      if (!hasData) {
+        quotaOverlay.style.display = 'none';
+        lastQuotaPosKey = '';
+        return;
+      }
+      const modeBtn = findComposerModeButton(modelBtnRect);
+      if (!modeBtn) {
+        quotaOverlay.style.display = 'none';
+        lastQuotaPosKey = '';
+        return;
+      }
+      const mr = modeBtn.getBoundingClientRect();
+      const qLeft = Math.round(mr.left - 32);
+      const qTop = Math.max(0, Math.round(mr.top + (mr.height - 26) / 2));
+      const sliderRight = overlay ? (parseFloat(overlay.style.left) || modelBtnRect.left) + (widget?.host?.offsetWidth || modelBtnRect.width) : modelBtnRect.right;
+      if (qLeft < sliderRight + 6) {
+        quotaOverlay.style.display = 'none';
+        lastQuotaPosKey = '';
+        return;
+      }
+      const key = `${qLeft},${qTop}`;
+      if (key !== lastQuotaPosKey) {
+        lastQuotaPosKey = key;
+        quotaOverlay.style.display = 'block';
+        quotaOverlay.style.left = qLeft + 'px';
+        quotaOverlay.style.top = qTop + 'px';
+      } else if (quotaOverlay.style.display !== 'block') {
+        quotaOverlay.style.display = 'block';
+      }
+    }
+
+    function startTrackBurst(durationMs = 340) {
+      if (!alive) return;
+      const until = performance.now() + durationMs;
+      if (until > burstUntil) burstUntil = until;
+      if (burstRaf) return;
+      const step = (now) => {
+        burstRaf = 0;
+        if (!alive) return;
+        sync();
+        if (now < burstUntil) burstRaf = requestAnimationFrame(step);
+      };
+      burstRaf = requestAnimationFrame(step);
+    }
+
+    let pendingRawLabel = null;
+    let suppressSyncUntil = 0;
+
+    function isNativeMenuExpanded(btn) {
+      return btn?.getAttribute?.('aria-expanded') === 'true' || btn?.getAttribute?.('data-state') === 'open';
+    }
+
+    function openNativeTrigger(btn, beforeBodyChildren, onReady) {
+      try {
+        btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, isPrimary: true, pointerType: 'mouse' }));
+      } catch {}
+      setTimeout(() => {
+        const opened = isNativeMenuExpanded(btn) || findOpenMenuItems(beforeBodyChildren).length > 0;
+        if (!opened) {
+          try {
+            btn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
+            btn.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, button: 0, isPrimary: true, pointerType: 'mouse' }));
+            btn.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0 }));
+          } catch {}
+          btn.click?.();
+        }
+        setTimeout(onReady, 25);
+      }, 25);
+    }
+
+    function activateMenuItem(el) {
+      try {
+        el.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true, pointerType: 'mouse' }));
+        el.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }));
+        el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, isPrimary: true, pointerType: 'mouse' }));
+        el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
+        el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, button: 0, isPrimary: true, pointerType: 'mouse' }));
+        el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0 }));
+      } catch {}
+      el.click?.();
     }
 
     function openNativeMenuVisible() {
       if (!nativeBtn?.isConnected) return;
       nativeBtn.removeAttribute('data-aw-native-model-btn');
-      triggerNativeClick(nativeBtn);
-      setTimeout(() => {
-        if (enabled && nativeBtn?.isConnected) nativeBtn.setAttribute('data-aw-native-model-btn', '');
-      }, 60);
+      const before = new Set(document.body?.children || []);
+      openNativeTrigger(nativeBtn, before, () => {
+        setTimeout(() => {
+          if (enabled && nativeBtn?.isConnected) nativeBtn.setAttribute('data-aw-native-model-btn', '');
+        }, 60);
+      });
     }
 
-    function findOpenMenuItems() {
-      const menus = document.querySelectorAll('[role="menu"], [role="listbox"], [data-radix-menu-content], [data-radix-popper-content-wrapper]');
-      const items = [];
+    function findOpenMenuItems(beforeBodyChildren) {
+      const roots = new Set();
+      if (beforeBodyChildren && document.body) {
+        for (const ch of document.body.children) {
+          if (!beforeBodyChildren.has(ch) && !ch.closest?.('#agy-ascii-controls, #agy-model-slider-host, #agy-composer-quota-host')) {
+            roots.add(ch);
+          }
+        }
+      }
+      const menus = document.querySelectorAll('[role="menu"], [role="listbox"], [data-radix-menu-content], [data-radix-popper-content-wrapper], [data-floating-ui-portal], [data-state="open"]');
       for (const m of menus) {
-        if (m.closest?.('#agy-ascii-controls, #agy-model-slider-host')) continue;
-        for (const el of m.querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="option"], button')) {
+        if (m.closest?.('#agy-ascii-controls, #agy-model-slider-host, #agy-composer-quota-host')) continue;
+        if (m === nativeBtn) continue;
+        roots.add(m);
+      }
+      const seen = new Set();
+      const items = [];
+      for (const m of roots) {
+        const candidates = m.querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="option"], [data-radix-collection-item], button, [tabindex]');
+        for (const el of candidates) {
+          if (seen.has(el) || el === nativeBtn) continue;
+          if (el.closest?.('#agy-ascii-controls, #agy-model-slider-host, #agy-composer-quota-host')) continue;
+          seen.add(el);
           const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
-          if (txt && txt.length < 80) items.push({ el, text: txt });
+          if (txt && txt.length < 120) items.push({ el, text: txt });
         }
       }
       return items;
@@ -1295,14 +1808,78 @@
       } catch {}
     }
 
+    function countTierMentions(normText) {
+      const words = ['light', 'minimal', 'low', 'fast', 'medium', 'balanced', 'high', 'extra high', 'ultra', 'max'];
+      let hits = 0;
+      for (const w of words) {
+        if (new RegExp(`\\b${w}\\b`, 'i').test(normText)) hits++;
+      }
+      return hits;
+    }
+
+    function matchTierOnlyItem(items, tierLabel) {
+      if (!tierLabel) return null;
+      const norm = (s) => String(s || '').replace(/[()]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+      const tierLow = norm(tierLabel);
+      const aliases = tierLow === 'medium' ? ['medium', 'med', 'balanced', 'standard']
+        : tierLow === 'extra high' ? ['extra high', 'xhigh', 'very high']
+        : tierLow === 'light' ? ['light', 'low', 'minimal', 'fast']
+        : tierLow === 'low' ? ['low', 'light', 'minimal', 'fast']
+        : tierLow === 'ultra' ? ['ultra', 'max']
+        : [tierLow];
+      return items.find(x => aliases.includes(norm(x.text)))
+        || items.find(x => {
+          const t = norm(x.text);
+          return countTierMentions(t) <= 1 && aliases.some(a => t.startsWith(a + ' '));
+        })
+        || null;
+    }
+
+    function matchBaseModelItem(items, baseName) {
+      if (!baseName) return null;
+      const norm = (s) => String(s || '').replace(/[()]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+      const baseLow = norm(baseName);
+      return items.find(x => norm(x.text) === baseLow)
+        || items.find(x => norm(x.text).startsWith(baseLow + ' '))
+        || items
+          .filter(x => norm(x.text).includes(baseLow))
+          .sort((a, b) => a.text.length - b.text.length)[0]
+        || null;
+    }
+
+    function matchMenuItem(items, targetRawLabel) {
+      const norm = (s) => String(s || '').replace(/[()]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+      const wanted = parseModelLabel(targetRawLabel);
+      const wantedRaw = targetRawLabel.toLowerCase();
+      const wantedNorm = norm(targetRawLabel);
+      const baseLow = norm(wanted.baseName);
+      const tierLow = norm(wanted.tierLabel);
+
+      const singleTierItems = items.filter(x => countTierMentions(norm(x.text)) <= 1);
+      return singleTierItems.find(x => x.text.toLowerCase() === wantedRaw)
+        || singleTierItems.find(x => norm(x.text) === wantedNorm)
+        || singleTierItems.find(x => norm(x.text).startsWith(wantedNorm + ' ') || norm(x.text).startsWith(wantedNorm))
+        || singleTierItems.find(x => {
+          const p = parseModelLabel(x.text);
+          return norm(p.baseName) === baseLow && norm(p.tierLabel) === tierLow;
+        })
+        || singleTierItems
+          .filter(x => {
+            const t = norm(x.text);
+            return baseLow && t.includes(baseLow) && (!tierLow || t.includes(tierLow));
+          })
+          .sort((a, b) => a.text.length - b.text.length)[0]
+        || null;
+    }
+
     function probeNativeMenu() {
       if (applyingNative || !nativeBtn?.isConnected) return;
       applyingNative = true;
+      const before = new Set(document.body?.children || []);
       document.documentElement.setAttribute('data-aw-silent-menu', '1');
-      triggerNativeClick(nativeBtn);
-      setTimeout(() => {
+      openNativeTrigger(nativeBtn, before, () => {
         try {
-          const items = findOpenMenuItems().filter(x => MODEL_NAME_RE.test(x.text));
+          const items = findOpenMenuItems(before).filter(x => MODEL_NAME_RE.test(x.text));
           if (items.length) {
             knownConfigs = items.map(x => ({ label: x.text }));
             widget?.setCatalog(groupModelConfigs(knownConfigs), lastNativeText);
@@ -1314,46 +1891,131 @@
             applyingNative = false;
           }, 40);
         }
-      }, 35);
+      });
+    }
+
+    function openSubmenuTrigger(el) {
+      try {
+        const r = el.getBoundingClientRect?.() || { left: 10, top: 10, width: 100, height: 24 };
+        const cx = Math.round(r.left + r.width / 2);
+        const cy = Math.round(r.top + r.height / 2);
+        el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse', clientX: cx, clientY: cy }));
+        el.dispatchEvent(new PointerEvent('pointerenter', { bubbles: false, pointerType: 'mouse', clientX: cx, clientY: cy }));
+        el.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse', clientX: cx, clientY: cy }));
+        el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, clientX: cx, clientY: cy }));
+        el.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false, clientX: cx, clientY: cy }));
+        el.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: cx, clientY: cy }));
+        el.focus?.({ preventScroll: true });
+        el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', code: 'ArrowRight', keyCode: 39, bubbles: true, cancelable: true }));
+      } catch {}
     }
 
     function applyNativeSelection(targetRawLabel) {
-      if (applyingNative || !nativeBtn?.isConnected) return;
-      const wanted = parseModelLabel(targetRawLabel);
-      const wantedNorm = targetRawLabel.replace(/[()]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+      if (!nativeBtn?.isConnected) return;
+      if (applyingNative) {
+        pendingRawLabel = targetRawLabel;
+        return;
+      }
+      pendingRawLabel = null;
       applyingNative = true;
+      suppressSyncUntil = performance.now() + 900;
+      const wanted = parseModelLabel(targetRawLabel);
+      const before = new Set(document.body?.children || []);
       document.documentElement.setAttribute('data-aw-silent-menu', '1');
-      triggerNativeClick(nativeBtn);
 
-      let attempts = 0;
-      const pick = () => {
-        attempts++;
-        const items = findOpenMenuItems();
-        const match = items.find(x => x.text.toLowerCase() === targetRawLabel.toLowerCase())
-          || items.find(x => x.text.replace(/[()]/g, '').replace(/\s+/g, ' ').trim().toLowerCase() === wantedNorm)
-          || items.find(x => {
-            const p = parseModelLabel(x.text);
-            return p.baseName.toLowerCase() === wanted.baseName.toLowerCase()
-              && p.tierLabel.toLowerCase() === wanted.tierLabel.toLowerCase();
-          });
-        if (match) {
-          match.el.click?.();
-          setTimeout(() => {
-            document.documentElement.removeAttribute('data-aw-silent-menu');
-            applyingNative = false;
+      const finish = (didPick) => {
+        setTimeout(() => {
+          document.documentElement.removeAttribute('data-aw-silent-menu');
+          applyingNative = false;
+          if (pendingRawLabel && pendingRawLabel !== targetRawLabel) {
+            const next = pendingRawLabel;
+            pendingRawLabel = null;
+            applyNativeSelection(next);
+            return;
+          }
+          pendingRawLabel = null;
+          if (didPick) {
+            setTimeout(() => {
+              suppressSyncUntil = 0;
+              scheduleSync();
+            }, 160);
+          } else {
+            suppressSyncUntil = 0;
             scheduleSync();
-          }, 40);
-        } else if (attempts < 4) {
-          setTimeout(pick, 30);
-        } else {
-          closeNativeMenus();
-          setTimeout(() => {
-            document.documentElement.removeAttribute('data-aw-silent-menu');
-            applyingNative = false;
-          }, 40);
-        }
+          }
+        }, 50);
       };
-      setTimeout(pick, 30);
+
+      const waitForSubmenuTier = (baseEl) => {
+        let tierAttempts = 0;
+        const step = () => {
+          tierAttempts++;
+          const items = findOpenMenuItems(before);
+          const tierMatch = matchTierOnlyItem(items, wanted.tierLabel);
+          if (tierMatch) {
+            activateMenuItem(tierMatch.el);
+            finish(true);
+            return;
+          }
+          if (tierAttempts === 4) {
+            // Re-nudge hover/ArrowRight in case Radix needed a second pointermove
+            openSubmenuTrigger(baseEl);
+          }
+          if (tierAttempts < 10) {
+            setTimeout(step, 35);
+          } else {
+            // Fallback: if this model has no effort submenu, click the base row
+            activateMenuItem(baseEl);
+            finish(true);
+          }
+        };
+        setTimeout(step, 40);
+      };
+
+      openNativeTrigger(nativeBtn, before, () => {
+        let attempts = 0;
+        const pick = () => {
+          attempts++;
+          const items = findOpenMenuItems(before);
+          if (items.length > 0) {
+            if (wanted.tierLabel) {
+              // 1. Check if a non-submenu flat item matches exact "Model (Tier)" (not a submenu trigger row!)
+              const nonSubItems = items.filter(x => x.el.getAttribute?.('aria-haspopup') !== 'menu' && x.el.getAttribute?.('aria-expanded') === null);
+              const direct = matchMenuItem(nonSubItems, targetRawLabel);
+              if (direct && !direct.el.querySelector?.('svg path[d*="9 18"], svg polyline[points*="9 18"]')) {
+                // Only click directly if no base-model submenu trigger exists for this model
+                const subTrigger = items.find(x => (x.el.getAttribute?.('aria-haspopup') === 'menu' || x.el.getAttribute?.('aria-expanded') !== null) && matchBaseModelItem([x], wanted.baseName));
+                if (!subTrigger) {
+                  activateMenuItem(direct.el);
+                  finish(true);
+                  return;
+                }
+              }
+              // 2. Hover + ArrowRight on the base model row to open its "Thinking effort" submenu (do NOT click it, clicking selects Medium & closes!)
+              const baseMatch = matchBaseModelItem(items, wanted.baseName);
+              if (baseMatch) {
+                openSubmenuTrigger(baseMatch.el);
+                waitForSubmenuTier(baseMatch.el);
+                return;
+              }
+            } else {
+              const direct = matchMenuItem(items, targetRawLabel) || matchBaseModelItem(items, wanted.baseName);
+              if (direct) {
+                activateMenuItem(direct.el);
+                finish(true);
+                return;
+              }
+            }
+          }
+          if (attempts < 6) {
+            setTimeout(pick, 35);
+          } else {
+            closeNativeMenus();
+            finish(false);
+          }
+        };
+        pick();
+      });
     }
 
     function sync() {
@@ -1361,6 +2023,7 @@
       if (!enabled) {
         releaseNativeBtn();
         if (overlay) overlay.style.display = 'none';
+        if (quotaOverlay) quotaOverlay.style.display = 'none';
         return;
       }
       ensureBridgeStyle();
@@ -1371,36 +2034,67 @@
       if (!btn) {
         releaseNativeBtn();
         overlay.style.display = 'none';
+        if (quotaOverlay) quotaOverlay.style.display = 'none';
         return;
       }
       if (nativeBtn !== btn) {
         releaseNativeBtn();
         nativeBtn = btn;
         nativeBtn.setAttribute('data-aw-native-model-btn', '');
+        try {
+          const ff = getComputedStyle(nativeBtn).fontFamily || getComputedStyle(document.body).fontFamily;
+          if (ff) {
+            widget.setFontFamily(ff);
+            quotaWidget?.setFontFamily?.(ff);
+          }
+        } catch {}
         resizeObserver?.disconnect();
         if (typeof ResizeObserver !== 'undefined') {
-          resizeObserver = new ResizeObserver(() => scheduleSync());
+          resizeObserver = new ResizeObserver(() => startTrackBurst(240));
           resizeObserver.observe(nativeBtn);
           const card = nativeBtn.closest?.('.surface-composer-card') || nativeBtn.closest?.('.surface-composer');
           if (card) resizeObserver.observe(card);
+          const sheetEl = nativeBtn.closest?.('.agy-sheet') || document.querySelector('.agy-sheet');
+          if (sheetEl) resizeObserver.observe(sheetEl);
+          const insetEl = nativeBtn.closest?.('.agy-inset-shell') || document.querySelector('.agy-inset-shell');
+          if (insetEl) {
+            resizeObserver.observe(insetEl);
+            for (const ch of insetEl.children || []) resizeObserver.observe(ch);
+          }
+        }
+        btnObserver?.disconnect();
+        if (typeof MutationObserver !== 'undefined') {
+          btnObserver = new MutationObserver(() => scheduleSync());
+          btnObserver.observe(nativeBtn, { childList: true, subtree: true, characterData: true });
         }
       }
 
       const r = nativeBtn.getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0) {
         overlay.style.display = 'none';
+        if (quotaOverlay) quotaOverlay.style.display = 'none';
+        lastPosKey = '';
+        lastQuotaPosKey = '';
         return;
       }
-      overlay.style.display = 'block';
-      const top = Math.round(r.top + (r.height - 28) / 2);
-      overlay.style.left = Math.round(r.left) + 'px';
-      overlay.style.top = Math.max(0, top) + 'px';
+      const left = Math.round(r.left);
+      const top = Math.max(0, Math.round(r.top + (r.height - 28) / 2));
+      const posKey = `${left},${top}`;
+      if (posKey !== lastPosKey) {
+        lastPosKey = posKey;
+        overlay.style.display = 'block';
+        overlay.style.left = left + 'px';
+        overlay.style.top = top + 'px';
+      } else if (overlay.style.display !== 'block') {
+        overlay.style.display = 'block';
+      }
 
       const txt = (nativeBtn.textContent || '').replace(/\s+/g, ' ').trim();
-      if (txt && txt !== lastNativeText) {
+      if (txt && txt !== lastNativeText && performance.now() >= suppressSyncUntil) {
         lastNativeText = txt;
         widget.syncActiveLabel(txt);
       }
+      syncQuotaCircle(r);
     }
 
     function scheduleSync() {
@@ -1419,37 +2113,68 @@
     }
 
     function setTheme(theme) {
+      currentTheme = theme && typeof theme === 'object' ? { ...theme } : null;
       themeLight = theme ? Boolean(theme.light) : true;
-      widget?.setThemeMode(themeLight ? 'light' : 'dark');
+      widget?.setThemePalette?.(currentTheme || { light: themeLight });
+      quotaWidget?.setThemePalette?.(currentTheme || { light: themeLight });
+    }
+
+    function setQuota(payload) {
+      currentQuota = payload && typeof payload === 'object' ? payload : null;
+      scheduleSync();
     }
 
     function setEnabled(val) {
       enabled = Boolean(val);
-      if (!enabled) widget?.close();
+      if (!enabled) {
+        widget?.close();
+        quotaWidget?.close();
+      }
       sync();
     }
+
+    const onLayoutTransition = (e) => {
+      const t = e.target;
+      if (t?.closest?.('.agy-inset-shell, [aria-label="Sidebar"], nav.bg-sidebar')) startTrackBurst(340);
+    };
 
     function dispose() {
       alive = false;
       cancelAnimationFrame(syncRaf);
       syncRaf = 0;
+      cancelAnimationFrame(burstRaf);
+      burstRaf = 0;
+      clearTimeout(mutTimer);
+      mutTimer = 0;
       mutObserver?.disconnect();
+      btnObserver?.disconnect();
       resizeObserver?.disconnect();
+      window.removeEventListener('resize', scheduleSync);
+      document.removeEventListener('transitionrun', onLayoutTransition, true);
+      document.removeEventListener('transitionend', onLayoutTransition, true);
       releaseNativeBtn();
       document.documentElement?.removeAttribute?.('data-aw-silent-menu');
       widget?.destroy();
       overlay?.remove();
+      quotaWidget?.destroy();
+      quotaOverlay?.remove();
       bridgeStyle?.remove();
       window.__agyModelSliderInstalled = false;
     }
 
     function init() {
       if (!document.body) return;
-      if (document.body.dataset?.awMode) themeLight = document.body.dataset.awMode === 'light';
-      mutObserver = new MutationObserver(() => scheduleSync());
-      mutObserver.observe(document.getElementById('root') || document.body, { childList: true, subtree: true, characterData: true });
+      if (window.__agyActiveTheme) setTheme(window.__agyActiveTheme);
+      else if (document.body.dataset?.awMode) themeLight = document.body.dataset.awMode === 'light';
+      if (window.__agyActiveQuota) currentQuota = window.__agyActiveQuota;
+      mutObserver = new MutationObserver(() => {
+        if (nativeBtn?.isConnected) return;
+        if (!mutTimer) mutTimer = setTimeout(() => { mutTimer = 0; scheduleSync(); }, 180);
+      });
+      mutObserver.observe(document.getElementById('root') || document.body, { childList: true, subtree: true });
       window.addEventListener('resize', scheduleSync);
-      window.addEventListener('scroll', scheduleSync, true);
+      document.addEventListener('transitionrun', onLayoutTransition, true);
+      document.addEventListener('transitionend', onLayoutTransition, true);
       scheduleSync();
     }
 
@@ -1458,6 +2183,7 @@
       groupModelConfigs,
       setConfigs,
       setTheme,
+      setQuota,
       setEnabled,
       sync,
       dispose
