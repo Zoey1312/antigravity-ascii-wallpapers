@@ -1,6 +1,6 @@
 # ASCII Wallpapers for Antigravity
 
-Live, animated backgrounds for the [Antigravity](https://antigravity.google) desktop app, drawn entirely in text characters. 50 themes, a searchable sidebar picker, and nothing leaves your machine.
+Live, animated backgrounds for the [Antigravity](https://antigravity.google) desktop app **and Antigravity IDE (plus VS Code)**, drawn entirely in text characters. 50 themes, a searchable sidebar picker, and nothing leaves your machine.
 
 **[Watch the demo and see the themes →](https://mix4o445.github.io/antigravity-ascii-wallpapers/)**
 
@@ -97,6 +97,27 @@ curl -fsSL https://raw.githubusercontent.com/erlttt0/antigravity-ascii-wallpaper
 
 To check that the archive rebuild works without changing anything, run `node manage-wallpapers.cjs verify` first. `node manage-wallpapers.cjs status` shows the detected app version, whether wallpapers are installed, and whether the build can be patched.
 
+## Install for Antigravity IDE (and VS Code)
+
+This repository also includes a dedicated, Trusted-Types-safe edition for **Antigravity IDE** (and compatible VS Code-based IDEs) sharing all 50 scenes, with IDE-specific readability controls (**Backdrop**, **Glass blur**, **Calm behind code**, and polarity-safe **Theme IDE**). See [IDE.md](IDE.md) for full details.
+
+```powershell
+# Check compatibility without changing any files
+node .\manage-ide-wallpapers.cjs status
+node .\manage-ide-wallpapers.cjs verify
+
+# Install into Antigravity IDE
+node .\manage-ide-wallpapers.cjs install
+
+# Or target a custom IDE folder (e.g. VS Code)
+node .\manage-ide-wallpapers.cjs install "$env:LOCALAPPDATA\Programs\Microsoft VS Code"
+
+# Uninstall and restore original workbench.html
+node .\manage-ide-wallpapers.cjs uninstall
+```
+
+Reload or restart the IDE window, then click **Themes** in the title bar or press **Ctrl+Alt+W** (**Cmd+Option+W** on macOS). You can also preview the IDE runtime in a browser without patching your IDE by serving this folder and opening [`ide-demo.html`](ide-demo.html).
+
 ## After an Antigravity update
 
 Updates replace the app archive, which removes the wallpapers. Close Antigravity and re-run the install command:
@@ -144,11 +165,15 @@ Agent reactivity uses the running-agent count that Antigravity already sends fro
 
 | File | Purpose |
 |---|---|
-| `wallpaper-scenes.js` | The 50 scene renderers |
-| `ascii-wallpapers.js` | Theme definitions, picker UI, topbar/sidebar theming and quota bar |
-| `model-slider.js` | Animated Shadow DOM model intelligence slider and composer quota ring |
-| `wallpapers-main.js` | Saves preferences and handles `version.json` auto-updates in the main process |
-| `manage-wallpapers.cjs` | Install, verify, status and restore |
+| `wallpaper-scenes.js` | The 50 scene renderers (shared by desktop app and IDE) |
+| `ascii-wallpapers.js` | Desktop app theme definitions, picker UI, topbar/sidebar theming and quota bar |
+| `model-slider.js` | Desktop app animated Shadow DOM model intelligence slider and composer quota ring |
+| `wallpapers-main.js` | Desktop app preferences and `version.json` auto-updates in the main process |
+| `manage-wallpapers.cjs` | Desktop app install, verify, status and restore (`app.asar`) |
+| `ascii-wallpapers-ide.js` | Antigravity IDE / VS Code workbench runtime, picker UI, and glass CSS |
+| `manage-ide-wallpapers.cjs` | IDE install, verify, status and restore (`workbench.html`) |
+| `ide-demo.html` / `ide-demo.js` | Browser sandbox simulating the Antigravity IDE workbench under strict CSP |
+| `IDE.md` | Full documentation for the Antigravity IDE / VS Code edition |
 | `version.json` | Current mod version and release notes for auto-updates |
 
 ## License
