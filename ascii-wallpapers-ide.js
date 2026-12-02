@@ -141,6 +141,7 @@
       paused: typeof p?.paused === 'boolean' ? p.paused : reduced.matches,
       recolor: p?.recolor !== false,
       calm: p?.calm !== false,
+      blendPanels: p?.blendPanels !== false,
       glyphs: GLYPHS.includes(p?.glyphs) ? p.glyphs : 'ascii',
       scale: SCALES.includes(p?.scale) ? p.scale : 'normal'
     };
@@ -405,7 +406,12 @@
     const calmLabel = make('label', { title: 'Switch active code editors to a subtle sketch while keeping sidebars and empty spaces full' }, 'Calm behind code');
     const calmBoxInput = make('input', { type: 'checkbox', class: 'calm' });
     calmLabel.prepend(calmBoxInput);
-    checkRow.append(recolorLabel, calmLabel);
+
+    const blendLabel = make('label', { title: 'Blend integrated terminal, editor minimap, and webviews (Agent Chat) seamlessly into the wallpaper' }, 'Blend terminal & webviews');
+    const blendBoxInput = make('input', { type: 'checkbox', class: 'blend-panels' });
+    blendLabel.prepend(blendBoxInput);
+
+    checkRow.append(recolorLabel, calmLabel, blendLabel);
 
     adjust.append(intensityRow, backdropRow, blurRow, selectRow, checkRow);
 
@@ -452,6 +458,7 @@
     listen(scaleSelect, 'change', () => { prefs.scale = scaleSelect.value; render(); save(); });
     listen(recolorBox, 'change', () => { prefs.recolor = recolorBox.checked; apply(); save(); });
     listen(calmBoxInput, 'change', () => { prefs.calm = calmBoxInput.checked; syncLayout(); save(); });
+    listen(blendBoxInput, 'change', () => { prefs.blendPanels = blendBoxInput.checked; appearance(current(), prefs.theme === 'off'); save(); });
 
     listen(choices, 'keydown', e => {
       const all = [...choices.querySelectorAll('.choice:not([hidden])')];
@@ -626,11 +633,12 @@
       const edAlpha = prefs.backdrop;
       const emptyAlpha = Math.round(prefs.backdrop * 0.34);
       const chromeAlpha = Math.max(12, Math.min(88, Math.round(prefs.backdrop * 0.78)));
-      const tabStripAlpha = Math.max(8, Math.round(chromeAlpha * 0.72));
+      const cardAlpha = Math.max(18, Math.min(76, Math.round(chromeAlpha * 0.92)));
       const popAlpha = Math.max(90, Math.min(96, prefs.backdrop + 20));
       const blurPx = prefs.blur;
       const blurRule = blurPx > 0 ? `backdrop-filter:blur(${blurPx}px)!important;-webkit-backdrop-filter:blur(${blurPx}px)!important;` : '';
       const popBlurRule = `backdrop-filter:blur(${Math.max(14, blurPx)}px)!important;-webkit-backdrop-filter:blur(${Math.max(14, blurPx)}px)!important;`;
+      const blendMode = ideLight ? 'multiply' : 'lighten';
 
       const fallbackEd = ideLight ? '#ffffff' : '#1e1e1e';
       const fallbackChrome = ideLight ? '#f3f3f3' : '#252526';
@@ -650,6 +658,64 @@
       const activeTabRule = recolorSafe
         ? `box-shadow:inset 0 -2px 0 ${t.accent}!important;`
         : '';
+      const blendCss = prefs.blendPanels
+        ? `
+        body[data-aw-ide-theme] .monaco-workbench div:has(> iframe.webview){
+          background:transparent!important;
+          background-color:transparent!important;
+        }
+        body[data-aw-ide-theme] .monaco-workbench iframe.webview,
+        body[data-aw-ide-theme] .monaco-workbench webview,
+        body[data-aw-ide-theme] .monaco-workbench .part.auxiliarybar iframe{
+          background:transparent!important;
+          background-color:transparent!important;
+          mix-blend-mode:${blendMode}!important;
+        }
+        body[data-aw-ide-theme] .monaco-workbench .xterm-screen,
+        body[data-aw-ide-theme] .monaco-workbench .monaco-editor .minimap{
+          mix-blend-mode:${blendMode}!important;
+        }`
+        : `
+        body[data-aw-ide-theme] .monaco-workbench iframe,
+        body[data-aw-ide-theme] .monaco-workbench webview{
+          isolation:isolate;
+        }`;
+
+      const chromeParts = [
+        'body[data-aw-ide-theme] .monaco-workbench .part.titlebar',
+        'body[data-aw-ide-theme] .monaco-workbench .part.activitybar',
+        'body[data-aw-ide-theme] .monaco-workbench .part.sidebar',
+        'body[data-aw-ide-theme] .monaco-workbench .part.auxiliarybar',
+        'body[data-aw-ide-theme] .monaco-workbench .part.panel',
+        'body[data-aw-ide-theme] .monaco-workbench .part.statusbar'
+      ];
+      // IMPORTANT: Never apply backdrop-filter directly to .part.* containers!
+      // .monaco-workbench .part has overflow:hidden; putting backdrop-filter on .part.*
+      // turns it into a stacking context and position:fixed containing block, which clips
+      // VS Code's fixed context menus (.context-view) and tooltips at the panel border.
+      // Applying backdrop-filter only to a ::before layer at z-index:-1 (above the z-index:-2
+      // canvas) keeps frosted glass intact while letting fixed overlays escape cleanly.
+      const chromeBgCss = blurPx > 0
+        ? `
+        ${chromeParts.join(',\n        ')}{
+          position:relative!important;
+          background-color:transparent!important;
+          ${borderRule}
+        }
+        ${chromeParts.map(s => s + '::before').join(',\n        ')}{
+          content:""!important;
+          position:absolute!important;
+          inset:0!important;
+          z-index:-1!important;
+          pointer-events:none!important;
+          background-color:color-mix(in srgb,${chromeBase} ${chromeAlpha}%,transparent)!important;
+          ${blurRule}
+        }`
+        : `
+        ${chromeParts.join(',\n        ')}{
+          background-color:color-mix(in srgb,${chromeBase} ${chromeAlpha}%,transparent)!important;
+          ${borderRule}
+        }`;
 
       style.textContent = `
         html:has(> body[data-aw-ide-theme]),
@@ -658,8 +724,6 @@
           background-color:transparent!important;
         }
         body[data-aw-ide-theme] .monaco-workbench{
-          position:relative!important;
-          z-index:1!important;
           background:transparent!important;
           background-color:transparent!important;
         }
@@ -685,6 +749,8 @@
         body[data-aw-ide-theme] .monaco-workbench .monaco-editor-background,
         body[data-aw-ide-theme] .monaco-workbench .monaco-editor .margin,
         body[data-aw-ide-theme] .monaco-workbench .monaco-editor .overflow-guard,
+        body[data-aw-ide-theme] .monaco-workbench .monaco-editor .minimap,
+        body[data-aw-ide-theme] .monaco-workbench .monaco-editor .minimap-decorations-layer,
         body[data-aw-ide-theme] .monaco-workbench .monaco-diff-editor,
         body[data-aw-ide-theme] .monaco-workbench .monaco-breadcrumbs,
         body[data-aw-ide-theme] .monaco-workbench .breadcrumbs-control,
@@ -696,25 +762,20 @@
         body[data-aw-ide-theme] .monaco-workbench .editor-group-container > .title,
         body[data-aw-ide-theme] .monaco-workbench .editor-group-container > .title .tabs-and-actions-container,
         body[data-aw-ide-theme] .monaco-workbench .editor-group-container > .title .tabs-container{
-          background-color:color-mix(in srgb,${chromeBase} ${tabStripAlpha}%,transparent)!important;
+          background-color:transparent!important;
         }
         body[data-aw-ide-theme] .monaco-workbench .editor-group-container > .title .tabs-container > .tab{
           background-color:transparent!important;
         }
         body[data-aw-ide-theme] .monaco-workbench .editor-group-container > .title .tabs-container > .tab.active{
-          background-color:color-mix(in srgb,${edBase} ${Math.min(92, edAlpha + 10)}%,transparent)!important;
+          background-color:color-mix(in srgb,${chromeBase} ${Math.min(45, Math.round(chromeAlpha * 0.55))}%,transparent)!important;
           ${activeTabRule}
         }
-        body[data-aw-ide-theme] .monaco-workbench .part.titlebar,
-        body[data-aw-ide-theme] .monaco-workbench .part.activitybar,
-        body[data-aw-ide-theme] .monaco-workbench .part.sidebar,
-        body[data-aw-ide-theme] .monaco-workbench .part.auxiliarybar,
-        body[data-aw-ide-theme] .monaco-workbench .part.panel,
-        body[data-aw-ide-theme] .monaco-workbench .part.statusbar{
-          background-color:color-mix(in srgb,${chromeBase} ${chromeAlpha}%,transparent)!important;
-          ${blurRule}
-          ${borderRule}
-        }
+        ${chromeBgCss}
+        body[data-aw-ide-theme] .monaco-workbench .part.titlebar > .titlebar-container,
+        body[data-aw-ide-theme] .monaco-workbench .part.titlebar .window-controls-container,
+        body[data-aw-ide-theme] .monaco-workbench .part.sidebar > .title,
+        body[data-aw-ide-theme] .monaco-workbench .part.sidebar > .header-or-footer,
         body[data-aw-ide-theme] .monaco-workbench .part.sidebar > .content,
         body[data-aw-ide-theme] .monaco-workbench .part.sidebar .composite.title,
         body[data-aw-ide-theme] .monaco-workbench .part.sidebar .monaco-pane-view,
@@ -722,30 +783,59 @@
         body[data-aw-ide-theme] .monaco-workbench .part.sidebar .pane-header,
         body[data-aw-ide-theme] .monaco-workbench .part.sidebar .monaco-list,
         body[data-aw-ide-theme] .monaco-workbench .part.sidebar .monaco-list-rows,
+        body[data-aw-ide-theme] .monaco-workbench .part.auxiliarybar > .title,
+        body[data-aw-ide-theme] .monaco-workbench .part.auxiliarybar > .header-or-footer,
         body[data-aw-ide-theme] .monaco-workbench .part.auxiliarybar > .content,
         body[data-aw-ide-theme] .monaco-workbench .part.auxiliarybar .composite.title,
         body[data-aw-ide-theme] .monaco-workbench .part.auxiliarybar .monaco-pane-view,
+        body[data-aw-ide-theme] .monaco-workbench .part.auxiliarybar .pane,
         body[data-aw-ide-theme] .monaco-workbench .part.auxiliarybar .pane-body,
         body[data-aw-ide-theme] .monaco-workbench .part.auxiliarybar .pane-header,
         body[data-aw-ide-theme] .monaco-workbench .part.auxiliarybar .interactive-session,
         body[data-aw-ide-theme] .monaco-workbench .part.auxiliarybar .monaco-list,
         body[data-aw-ide-theme] .monaco-workbench .part.auxiliarybar .monaco-list-rows,
+        body[data-aw-ide-theme] .monaco-workbench .part.auxiliarybar .bg-background,
+        body[data-aw-ide-theme] .monaco-workbench .part.auxiliarybar .bg-sidebar-background,
+        body[data-aw-ide-theme] .monaco-workbench .part.auxiliarybar .bg-editor-background,
+        body[data-aw-ide-theme] .monaco-workbench .part.auxiliarybar .bg-ide-editor-background,
+        body[data-aw-ide-theme] .monaco-workbench .antigravity-agent-side-panel,
+        body[data-aw-ide-theme] .monaco-workbench .antigravity-agent-manager,
+        body[data-aw-ide-theme] .monaco-workbench .jetski-custom-editor-pane,
+        body[data-aw-ide-theme] .monaco-workbench .part.panel > .title,
+        body[data-aw-ide-theme] .monaco-workbench .part.panel > .header-or-footer,
         body[data-aw-ide-theme] .monaco-workbench .part.panel > .content,
         body[data-aw-ide-theme] .monaco-workbench .part.panel .composite.title,
         body[data-aw-ide-theme] .monaco-workbench .part.panel .monaco-pane-view,
         body[data-aw-ide-theme] .monaco-workbench .part.panel .pane-body,
-        body[data-aw-ide-theme] .monaco-workbench .part.panel .terminal-outer-container,
-        body[data-aw-ide-theme] .monaco-workbench .part.panel .xterm-viewport,
+        body[data-aw-ide-theme] .monaco-workbench .part.panel .split-view-view,
+        body[data-aw-ide-theme] .monaco-workbench .pane-body.integrated-terminal,
+        body[data-aw-ide-theme] .monaco-workbench .pane-body.integrated-terminal .terminal-outer-container,
+        body[data-aw-ide-theme] .monaco-workbench .terminal-editor .terminal-wrapper,
+        body[data-aw-ide-theme] .monaco-workbench .terminal-wrapper,
+        body[data-aw-ide-theme] .monaco-workbench .terminal,
+        body[data-aw-ide-theme] .monaco-workbench .xterm,
+        body[data-aw-ide-theme] .monaco-workbench .xterm-viewport,
+        body[data-aw-ide-theme] .monaco-workbench .xterm-screen,
+        body[data-aw-ide-theme] .monaco-workbench .xterm-scrollable-element,
         body[data-aw-ide-theme] .monaco-workbench .part.panel .monaco-list,
         body[data-aw-ide-theme] .monaco-workbench .part.panel .monaco-list-rows,
         body[data-aw-ide-theme] .monaco-workbench .part.activitybar > .content{
+          background:transparent!important;
           background-color:transparent!important;
+        }
+        body[data-aw-ide-theme] .monaco-workbench .part.auxiliarybar .bg-card,
+        body[data-aw-ide-theme] .monaco-workbench .part.auxiliarybar .bg-muted,
+        body[data-aw-ide-theme] .monaco-workbench .part.auxiliarybar .bg-editorWidget-background{
+          background-color:color-mix(in srgb,${chromeBase} ${cardAlpha}%,transparent)!important;
+        }
+        body[data-aw-ide-theme] .monaco-workbench .context-view .monaco-menu-container,
+        body[data-aw-ide-theme] .monaco-workbench .context-view.monaco-menu-container,
+        body[data-aw-ide-theme] .monaco-workbench .monaco-menu{
+          background-color:color-mix(in srgb,${popBase} ${popAlpha}%,transparent)!important;
         }
         body[data-aw-ide-theme] .monaco-workbench .monaco-editor .sticky-widget,
         body[data-aw-ide-theme] .monaco-workbench .monaco-editor .sticky-widget-lines,
         body[data-aw-ide-theme] .monaco-workbench .quick-input-widget,
-        body[data-aw-ide-theme] .monaco-workbench .context-view .monaco-menu-container,
-        body[data-aw-ide-theme] .monaco-workbench .monaco-menu,
         body[data-aw-ide-theme] .monaco-workbench .monaco-editor .suggest-widget,
         body[data-aw-ide-theme] .monaco-workbench .monaco-editor .monaco-hover,
         body[data-aw-ide-theme] .monaco-workbench .monaco-editor .parameter-hints-widget,
@@ -761,10 +851,7 @@
         body[data-aw-ide-theme] .monaco-workbench .monaco-editor *{
           text-shadow:none!important;
         }
-        body[data-aw-ide-theme] .monaco-workbench iframe,
-        body[data-aw-ide-theme] .monaco-workbench webview{
-          isolation:isolate;
-        }
+        ${blendCss}
       `;
     }
 
@@ -799,6 +886,7 @@
     const scaleEl = shadow.querySelector('.scale');
     const recolorEl = shadow.querySelector('.recolor');
     const calmEl = shadow.querySelector('.calm');
+    const blendEl = shadow.querySelector('.blend-panels');
 
     intensityEl.value = String(prefs.intensity); intensityEl.disabled = off;
     backdropEl.value = String(prefs.backdrop); backdropEl.disabled = off;
@@ -807,6 +895,7 @@
     scaleEl.value = prefs.scale; scaleEl.disabled = off;
     recolorEl.checked = prefs.recolor; recolorEl.disabled = off;
     calmEl.checked = prefs.calm; calmEl.disabled = off;
+    if (blendEl) { blendEl.checked = prefs.blendPanels; blendEl.disabled = off; }
 
     shadow.querySelector('.intensity-val').textContent = prefs.intensity + '%';
     shadow.querySelector('.backdrop-val').textContent = prefs.backdrop + '%';
@@ -984,7 +1073,7 @@
         inset: '0',
         width: '100vw',
         height: '100vh',
-        zIndex: '0',
+        zIndex: '-2',
         pointerEvents: 'none'
       });
       document.body.prepend(canvas);

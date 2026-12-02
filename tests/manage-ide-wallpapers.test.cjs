@@ -603,7 +603,29 @@ test('generated IDE bundle boots, renders all 50 scenes, handles Trusted Types &
 
   const canvas = lightEnv.document.querySelector('#agy-ide-ascii-scene');
   assert.ok(canvas, 'canvas must be mounted');
+  assert.equal(canvas.style.zIndex, '-2', 'canvas must stay behind ::before blur layers and workbench');
   assert.ok(canvas._ctx._draws > 0, 'canvas must have rendered initial frame');
+
+  // Verify backdrop-filter is NEVER placed directly on .part.* containers (which would clip fixed context-view menus)
+  const initialCss = lightEnv.document.querySelector('#agy-ide-ascii-style').textContent;
+  assert.ok(initialCss.includes('.part.sidebar::before'), 'blur must live on ::before pseudo-element');
+  const partBlocks = [...initialCss.matchAll(/\.part\.(?:sidebar|titlebar|activitybar|auxiliarybar|panel|statusbar)\s*\{([^}]*)\}/g)];
+  for (const [, block] of partBlocks) {
+    assert.ok(!/backdrop-filter/i.test(block), '.part.* container itself must not have backdrop-filter');
+  }
+  assert.ok(!/\.monaco-workbench\s*\{[^}]*z-index\s*:/i.test(initialCss), '.monaco-workbench must not trap body portals in a stacking context');
+  assert.ok(initialCss.includes('mix-blend-mode:multiply'), 'light IDE must blend terminal/minimap/webview with multiply');
+  assert.ok(darkEnv.document.querySelector('#agy-ide-ascii-style').textContent.includes('mix-blend-mode:lighten'), 'dark IDE must blend terminal/minimap/webview with lighten');
+
+  // Toggling blendPanels off removes mix-blend-mode and restores iframe isolation
+  const blendToggle = lightEnv.document.querySelector('#agy-ide-ascii-controls').shadowRoot.querySelector('.blend-panels');
+  blendToggle.checked = false;
+  blendToggle.dispatch('change');
+  const unblendedCss = lightEnv.document.querySelector('#agy-ide-ascii-style').textContent;
+  assert.ok(!unblendedCss.includes('mix-blend-mode:'), 'disabling blendPanels must remove mix-blend-mode');
+  assert.ok(unblendedCss.includes('isolation:isolate'), 'disabling blendPanels must restore iframe isolation');
+  blendToggle.checked = true;
+  blendToggle.dispatch('change');
 
   // Render ALL 50 themes cleanly!
   const allThemes = lightEnv.windowObj.__agyIdeAsciiAPI.getThemes();
