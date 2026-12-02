@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; require-trusted-types-for 'script';">
+<title>ASCII Wallpapers for Antigravity IDE — Live Sandbox</title>
+<style>
+  :root {
+    --vscode-editor-background: #1e1e1e;
+    --vscode-editor-foreground: #d4d4d4;
+    --vscode-sideBar-background: #252526;
+    --vscode-editorWidget-background: #252526;
+    --vscode-border: rgba(255, 255, 255, 0.1);
+    --vscode-muted: #9da5b4;
+    --kw: #c586c0;
+    --fn: #dcdcaa;
+    --str: #ce9178;
+    --num: #b5cea8;
+    --cm: #6a9955;
+    --ty: #4ec9b0;
+  }
+  .monaco-workbench.vs {
+    --vscode-editor-background: #ffffff;
+    --vscode-editor-foreground: #1f2328;
+    --vscode-sideBar-background: #f3f3f3;
+    --vscode-editorWidget-background: #f8f8f8;
+    --vscode-border: rgba(0, 0, 0, 0.1);
+    --vscode-muted: #57606a;
+    --kw: #af00db;
+    --fn: #795e26;
+    --str: #a31515;
+    --num: #098658;
+    --cm: #008000;
+    --ty: #267f99;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    font-size: 13px;
+  }
+  .monaco-workbench {
+    display: grid;
+    grid-template-rows: 35px 1fr 22px;
+    height: 100vh;
+    width: 100vw;
+    color: var(--vscode-editor-foreground);
+    background-color: var(--vscode-editor-background);
+  }
+  .part.titlebar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 10px;
+    background-color: var(--vscode-sideBar-background);
+    border-bottom: 1px solid var(--vscode-border);
+    user-select: none;
+  }
+  .titlebar-left { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--vscode-muted); }
+  .titlebar-center {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: min(420px, 40vw);
+    height: 22px;
+    border-radius: 6px;
+    border: 1px solid var(--vscode-border);
+    background: rgba(128, 128, 128, 0.12);
+    font-size: 11px;
+    color: var(--vscode-muted);
+  }
+  .titlebar-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .demo-btn {
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 5px;
+    border: 1px solid var(--vscode-border);
+    background: rgba(128, 128, 128, 0.14);
+    color: inherit;
+    font: inherit;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .demo-btn:hover { background: rgba(128, 128, 128, 0.26); }
+  .wb-body {
+    display: grid;
+    grid-template-columns: 48px 230px 1fr 290px;
+    min-height: 0;
+  }
+  .part.activitybar {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px 0;
+    gap: 14px;
+    background-color: var(--vscode-sideBar-background);
+    border-right: 1px solid var(--vscode-border);
+    color: var(--vscode-muted);
+    font-size: 16px;
+  }
+  .part.sidebar, .part.auxiliarybar {
+    display: flex;
+    flex-direction: column;
+    background-color: var(--vscode-sideBar-background);
+    border-right: 1px solid var(--vscode-border);
+    min-height: 0;
+  }
+  .part.auxiliarybar { border-right: 0; border-left: 1px solid var(--vscode-border); }
+  .pane-header {
+    padding: 9px 12px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--vscode-muted);
+    border-bottom: 1px solid var(--vscode-border);
+  }
+  .pane-body {
+    flex: 1;
+    padding: 8px 0;
+    overflow: auto;
+  }
+  .tree-row {
+    padding: 4px 14px;
+    font-size: 12.5px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    cursor: default;
+  }
+  .tree-row.selected { background: rgba(128, 128, 128, 0.22); }
+  .center-col {
+    display: grid;
+    grid-template-rows: 1fr 180px;
+    min-width: 0;
+    min-height: 0;
+  }
+  .part.editor { display: flex; flex-direction: column; min-height: 0; }
+  .editor-group-container {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background-color: var(--vscode-editor-background);
+  }
+  .editor-group-container > .title {
+    display: flex;
+    align-items: stretch;
+    height: 35px;
+    border-bottom: 1px solid var(--vscode-border);
+  }
+  .tabs-container { display: flex; align-items: stretch; }
+  .tab {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 14px;
+    font-size: 12px;
+    color: var(--vscode-muted);
+    border-right: 1px solid var(--vscode-border);
+  }
+  .tab.active { color: var(--vscode-editor-foreground); }
+  .monaco-editor {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+    font-family: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+    font-size: 13px;
+    line-height: 1.65;
+    overflow: auto;
+  }
+  .monaco-editor .margin {
+    width: 52px;
+    padding: 12px 10px 12px 0;
+    text-align: right;
+    color: var(--vscode-muted);
+    user-select: none;
+  }
+  .monaco-editor-background { flex: 1; padding: 12px 16px; }
+  pre.code { margin: 0; white-space: pre; }
+  .kw { color: var(--kw); }
+  .fn { color: var(--fn); }
+  .str { color: var(--str); }
+  .num { color: var(--num); }
+  .cm { color: var(--cm); }
+  .ty { color: var(--ty); }
+  .empty-state {
+    flex: 1;
+    display: none;
+    place-items: center;
+    text-align: center;
+    color: var(--vscode-muted);
+    padding: 24px;
+  }
+  .editor-group-container.empty > .title,
+  .editor-group-container.empty > .monaco-editor { display: none; }
+  .editor-group-container.empty > .empty-state { display: grid; }
+  .part.panel {
+    display: flex;
+    flex-direction: column;
+    background-color: var(--vscode-sideBar-background);
+    border-top: 1px solid var(--vscode-border);
+    min-height: 0;
+  }
+  .terminal-outer-container {
+    flex: 1;
+    padding: 8px 14px;
+    font-family: "Cascadia Code", Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.55;
+    overflow: auto;
+  }
+  .agent-msg {
+    margin: 8px 12px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--vscode-border);
+    background: rgba(128, 128, 128, 0.1);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .part.statusbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    font-size: 11px;
+    background-color: var(--vscode-sideBar-background);
+    border-top: 1px solid var(--vscode-border);
+    color: var(--vscode-muted);
+  }
+  @media (max-width: 960px) {
+    .wb-body { grid-template-columns: 44px 180px 1fr; }
+    .part.auxiliarybar { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="monaco-workbench vs-dark" id="wb">
+  <div class="part titlebar">
+    <div class="titlebar-left">
+      <strong>Antigravity IDE</strong>
+      <span>File</span><span>Edit</span><span>View</span><span>Terminal</span>
+    </div>
+    <div class="titlebar-center">antigravity-ascii-wallpapers — Search files (Ctrl+P)</div>
+    <div class="titlebar-right">
+      <button class="demo-btn" id="toggle-polarity" type="button">IDE: Dark</button>
+      <button class="demo-btn" id="toggle-empty" type="button">Editor: Open</button>
+    </div>
+  </div>
+  <div class="wb-body">
+    <div class="part activitybar" aria-hidden="true">
+      <span>📁</span><span>🔍</span><span>🌿</span><span>🧩</span>
+    </div>
+    <div class="part sidebar">
+      <div class="pane-header">Explorer</div>
+      <div class="pane-body">
+        <div class="tree-row">▾ antigravity-ascii-wallpapers</div>
+        <div class="tree-row selected">📄 ascii-wallpapers-ide.js</div>
+        <div class="tree-row">📄 manage-ide-wallpapers.cjs</div>
+        <div class="tree-row">📄 wallpaper-scenes.js</div>
+        <div class="tree-row">📄 install-ide.ps1</div>
+        <div class="tree-row">📄 IDE.md</div>
+      </div>
+    </div>
+    <div class="center-col">
+      <div class="part editor">
+        <div class="editor-group-container" id="editor-group">
+          <div class="title">
+            <div class="tabs-container">
+              <div class="tab active">ascii-wallpapers-ide.js</div>
+              <div class="tab">manage-ide-wallpapers.cjs</div>
+              <div class="tab">wallpaper-scenes.js</div>
+            </div>
+          </div>
+          <div class="monaco-editor">
+            <div class="margin">1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9<br>10<br>11<br>12<br>13<br>14</div>
+            <div class="monaco-editor-background">
+<pre class="code"><span class="cm">// Live preview of ASCII Wallpapers inside Antigravity IDE</span>
+<span class="cm">// Click "Themes" in the title bar or press Ctrl+Alt+W</span>
+<span class="kw">export function</span> <span class="fn">renderScene</span>(ctx: <span class="ty">CanvasRenderingContext2D</span>, theme: <span class="ty">Theme</span>) {
+  <span class="kw">const</span> intensity = <span class="num">0.9</span>;
+  <span class="kw">const</span> backdrop = <span class="str">"frosted-glass"</span>;
+  <span class="kw">if</span> (!theme.enabled) <span class="kw">return</span>;
+
+  <span class="fn">drawAsciiScene</span>(ctx, window.innerWidth, window.innerHeight, theme, <span class="fn">performance.now</span>() / <span class="num">1000</span>, intensity);
+  <span class="kw">return</span> {
+    status: <span class="str">"ready"</span>,
+    trustedTypesSafe: <span class="num">true</span>,
+    backdrop
+  };
+}</pre>
+            </div>
+          </div>
+          <div class="empty-state">
+            <div>
+              <h3 style="margin:0 0 6px;font-weight:600">No Editor Open</h3>
+              <div>Notice how <strong>Calm behind code</strong> automatically lifts when all tabs are closed so the full ASCII scene shines through.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="part panel">
+        <div class="pane-header">Terminal</div>
+        <div class="terminal-outer-container">
+          <div>PS C:\antigravity-ascii-wallpapers&gt; node manage-ide-wallpapers.cjs verify</div>
+          <div>Antigravity IDE 2.9.0 (VS Code 1.107.0): workbench patch and bundle compilation verified (Trusted-Types clean). No files changed.</div>
+          <div>PS C:\antigravity-ascii-wallpapers&gt; _</div>
+        </div>
+      </div>
+    </div>
+    <div class="part auxiliarybar">
+      <div class="pane-header">Antigravity Agent</div>
+      <div class="pane-body">
+        <div class="agent-msg">
+          <strong>Sandbox Controls</strong><br>
+          • Click <strong>Themes</strong> (or press <strong>Ctrl+Alt+W</strong>) to open all 50 live ASCII themes.<br>
+          • Try <strong>Adjust</strong> → <em>Backdrop</em>, <em>Glass blur</em>, <em>Calm behind code</em>, and <em>Theme IDE</em>.<br>
+          • Use <strong>IDE: Dark/Light</strong> and <strong>Editor: Open/Empty</strong> in the top-right to test polarity protection and empty-workspace behavior.
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="part statusbar">
+    <span>main* · 0 errors · 0 warnings</span>
+    <span>UTF-8 · TypeScript · Spaces: 2</span>
+  </div>
+</div>
+<script src="./wallpaper-scenes.js"></script>
+<script src="./ascii-wallpapers-ide.js"></script>
+<script src="./ide-demo.js"></script>
+</body>
+</html>
